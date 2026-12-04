@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware de accesibilidad — Grupo 1</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0d12'/%3E%3Ccircle cx='11' cy='8' r='4' fill='%23d4ff3a'/%3E%3Ccircle cx='21' cy='8' r='4' fill='%23d4ff3a'/%3E%3Ccircle cx='11' cy='16' r='4' fill='%23d4ff3a'/%3E%3Ccircle cx='21' cy='24' r='4' fill='%23d4ff3a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d12; --panel:#111821; --line:#233044; --ink:#eaf1f8; --mute:#8b9cb2;
+  --acc:#d4ff3a; --acc2:#5ee0ff; --warn:#ff5d8f;
+  --fs:1;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --sans:'Space Grotesk',system-ui,'Segoe UI',sans-serif;
+  --mx:50vw; --my:50vh;
+}
+body.hc{--bg:#000;--panel:#000;--line:#fff;--ink:#fff;--mute:#fff;--acc:#ff0;--acc2:#ff0;--warn:#ff0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+body{font-size:calc(1.1rem * var(--fs));line-height:1.35}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:48px 48px}
+body.hc::before{display:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+
+/* ---------- Deck / transiciones ---------- */
+#deck{position:fixed;inset:0;transition:filter .4s}
+body.sim-blur #deck{filter:blur(4px) contrast(.8)}
+.slide{position:absolute;inset:0;padding:8vh 8vw 13vh;display:flex;flex-direction:column;justify-content:center;
+  visibility:hidden;clip-path:inset(0 0 0 100%);
+  transition:clip-path .75s cubic-bezier(.75,0,.2,1),visibility 0s .75s}
+.slide.past{clip-path:inset(0 100% 0 0)}
+.slide.active{visibility:visible;clip-path:inset(0 0 0 0);transition:clip-path .75s cubic-bezier(.75,0,.2,1),visibility 0s}
+.slide .r{opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s}
+.slide.active .r{opacity:1;transform:none}
+.slide.active .r:nth-child(2){transition-delay:.35s}.slide.active .r:nth-child(3){transition-delay:.5s}
+.slide.active .r:nth-child(4){transition-delay:.65s}.slide.active .r:nth-child(5){transition-delay:.8s}
+@media (prefers-reduced-motion:reduce){.slide,.slide.active{transition:none}.slide .r{transition:none}}
+
+.tag{font-family:var(--mono);font-size:calc(.8rem*var(--fs));letter-spacing:.18em;color:var(--acc);text-transform:uppercase;margin-bottom:1.1rem}
+h1{font-size:calc(clamp(3rem,8.5vw,8rem)*var(--fs));line-height:.88;letter-spacing:-.04em;font-weight:700}
+h2{font-size:calc(clamp(2.1rem,4.8vw,4.4rem)*var(--fs));line-height:.92;letter-spacing:-.03em;font-weight:700;margin-bottom:1.4rem}
+h1 em,h2 em{font-style:normal;color:var(--acc)}
+p.lead{font-size:calc(clamp(1.1rem,1.6vw,1.5rem)*var(--fs));color:var(--mute);max-width:40ch}
+.grid2{display:grid;grid-template-columns:1fr 1.15fr;gap:5vw;align-items:center}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.3rem}
+.mono{font-family:var(--mono)}
+.btn{font-family:var(--mono);font-size:calc(.85rem*var(--fs));border:1.5px solid var(--acc);color:var(--acc);padding:.65rem 1.05rem;border-radius:999px;transition:background .2s,color .2s}
+.btn:hover,.btn.on{background:var(--acc);color:#000}
+.btns{display:flex;flex-wrap:wrap;gap:.6rem}
+.list{list-style:none;display:grid;gap:.75rem}
+.list li{padding-left:1.6rem;position:relative}
+.list li::before{content:"";position:absolute;left:0;top:.45em;width:.6rem;height:.6rem;border-radius:50%;background:var(--acc)}
+.list b{color:var(--acc2);font-weight:500}
+.small{font-size:calc(.9rem*var(--fs));color:var(--mute)}
+.hint{font-family:var(--mono);font-size:calc(.72rem*var(--fs));color:var(--mute);letter-spacing:.06em;margin-bottom:.6rem;text-transform:uppercase}
+.src{font-family:var(--mono);font-size:calc(.65rem*var(--fs));color:var(--mute);opacity:.8;margin-top:1rem}
+
+/* dwell (permanencia) */
+.dw{position:relative;overflow:hidden}
+.dw::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:calc(var(--dw,0)*100%);background:var(--acc)}
+.dw.done{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.05)}}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;left:0;right:0;bottom:0;height:11vh;min-height:70px;display:flex;align-items:center;gap:2rem;padding:0 3vw;z-index:20;
+  font-family:var(--mono);font-size:calc(.8rem*var(--fs));color:var(--mute);letter-spacing:.1em}
+#where{min-width:18rem}
+#progress{display:flex;gap:5px;flex:1;justify-content:center}
+.pcell{display:grid;grid-template-columns:repeat(2,4px);gap:3px}
+.pcell i{width:4px;height:4px;border-radius:50%;background:var(--line);transition:background .3s}
+.pcell.on i{background:var(--acc)}
+.pcell.cur i{background:var(--acc2)}
+#hud .navb{width:46px;height:46px;border:1px solid var(--line);border-radius:50%;font-size:1.2rem}
+#hud .navb:hover{border-color:var(--acc);color:var(--acc)}
+.edge{position:fixed;top:30%;height:40%;width:44px;z-index:15;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);color:var(--mute);opacity:.35;transition:opacity .2s;border-radius:10px}
+.edge:hover{opacity:1;background:rgba(212,255,58,.06)}
+.edge.l{left:6px}.edge.rr{right:6px}
+.edge::after{content:"";position:absolute;left:0;bottom:0;width:4px;height:calc(var(--dw,0)*100%);background:var(--acc)}
+.edge.rr::after{left:auto;right:0}
+
+#tools{position:fixed;top:18px;right:20px;z-index:25;display:flex;gap:8px}
+#tools button{font-family:var(--mono);font-size:calc(.72rem*var(--fs));border:1px solid var(--line);background:rgba(10,13,18,.75);
+  padding:.5rem .7rem;border-radius:8px;letter-spacing:.05em}
+#tools button:hover,#tools button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+#tVoice.live{border-color:var(--warn);color:var(--warn);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,93,143,.25)}}
+#brand{position:fixed;top:22px;left:3vw;z-index:25;font-family:var(--mono);font-size:calc(.72rem*var(--fs));letter-spacing:.2em;color:var(--mute)}
+#brand b{color:var(--acc);font-weight:600}
+
+#cc{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);z-index:30;max-width:70vw;background:#000;color:#fff;
+  font-size:calc(1.3rem*var(--fs));padding:.6rem 1.1rem;border-radius:8px;border-left:4px solid var(--acc);display:none}
+#cc.show{display:block}
+#flash{position:fixed;inset:0;z-index:40;pointer-events:none;background:var(--acc);opacity:0}
+#flash.go{animation:flash 1.5s}
+@keyframes flash{0%,33%,66%{opacity:.85}16%,50%,83%,100%{opacity:0}}
+#tunnel{position:fixed;inset:0;z-index:35;pointer-events:none;display:none;
+  background:radial-gradient(circle 150px at var(--mx) var(--my),transparent 55%,rgba(0,0,0,.97) 100%)}
+body.sim-tunnel #tunnel{display:block}
+#gaze{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid var(--acc2);
+  background:rgba(94,224,255,.15);pointer-events:none;z-index:33;display:none}
+body.on-eye #gaze{display:block}
+
+#help{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center}
+#help.show{display:flex}
+#help .panel{max-width:640px;font-family:var(--mono);font-size:calc(.85rem*var(--fs))}
+#help table{width:100%;border-collapse:collapse;margin-top:1rem}
+#help td{padding:.4rem 0;border-bottom:1px solid var(--line)}
+#help td:first-child{color:var(--acc);width:44%}
+
+/* ---------- Inicio ---------- */
+#boot{font-family:var(--mono);font-size:calc(.95rem*var(--fs));color:var(--mute);margin-bottom:2rem;min-height:7.5em;white-space:pre-line}
+#boot .ok{color:var(--acc)}
+.cursor{display:inline-block;width:.6em;height:1.1em;background:var(--acc);vertical-align:-.15em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#title1{display:none}
+#title1.show{display:grid;animation:fadein .8s}
+@keyframes fadein{from{opacity:0}}
+.team{display:flex;gap:1rem;margin-top:2.2rem;flex-wrap:wrap}
+.team span{font-family:var(--mono);border:1px solid var(--line);padding:.45rem .9rem;border-radius:999px;font-size:calc(.85rem*var(--fs))}
+.sys{font-family:var(--mono);color:var(--acc);margin-top:2rem;font-size:calc(.85rem*var(--fs));letter-spacing:.15em}
+
+/* ---------- Portada ---------- */
+#boot.gone{display:none}
+.cover{display:grid;grid-template-columns:1.25fr .9fr;gap:4vw;align-items:center}
+.orbit{position:relative;width:min(46vh,420px);aspect-ratio:1;margin:auto}
+.ring{position:absolute;inset:0;border:1.5px dashed var(--line);border-radius:50%}
+.ring span{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:var(--panel);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:1.6rem;animation:orb 40s linear infinite}
+@keyframes orb{from{transform:rotate(var(--a)) translate(min(23vh,210px)) rotate(calc(-1*var(--a)))}
+  to{transform:rotate(calc(var(--a) + 360deg)) translate(min(23vh,210px)) rotate(calc(-1*var(--a) - 360deg))}}
+.core{position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle,rgba(212,255,58,.14),transparent 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem}
+.bc.big-cell{grid-template-columns:repeat(2,28px);gap:12px;padding:14px}
+.bc.big-cell i{width:28px;height:28px}
+.core-l{font-size:1.05rem;color:var(--acc);letter-spacing:.12em;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.ring span{animation:none;transform:rotate(var(--a)) translate(min(23vh,210px)) rotate(calc(-1*var(--a)))}}
+
+/* ---------- Definición ---------- */
+.def-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:3.5vw;align-items:start}
+.def-grid .list{font-size:calc(1rem*var(--fs))}
+.flips.two{grid-template-columns:repeat(2,1fr);margin-top:0;gap:1rem}
+.flips.two .flip{height:min(22vh,190px)}
+.flips.two .ico{font-size:2rem}
+.flips.two .f strong{font-size:calc(1.3rem*var(--fs))}
+.io{font-family:var(--mono);font-size:calc(.65rem*var(--fs));letter-spacing:.12em;padding:.15rem .45rem;border-radius:4px;width:max-content}
+.io.io-out{background:rgba(94,224,255,.2);color:var(--acc2)}
+.io.io-in{background:rgba(212,255,58,.15);color:var(--acc)}
+.steps{list-style:none;counter-reset:s;display:grid;gap:.55rem;font-size:calc(.95rem*var(--fs))}
+.steps li{counter-increment:s;position:relative;padding-left:2.3rem;min-height:1.6rem}
+.steps li::before{position:absolute;left:0;top:-.05rem;content:counter(s);font-family:var(--mono);font-weight:800;color:#000;background:var(--acc);border-radius:50%;width:1.6rem;height:1.6rem;display:flex;align-items:center;justify-content:center;font-size:.8rem}
+.steps b{color:var(--acc2);font-weight:500}
+.flips{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin-top:2rem}
+.flip{perspective:900px;height:calc(min(34vh,300px));text-align:left}
+.flip .in{position:relative;width:100%;height:100%;transition:transform .7s;transform-style:preserve-3d}
+.flip.open .in{transform:rotateY(180deg)}
+.flip .f,.flip .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;padding:1.3rem;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;justify-content:space-between}
+.flip .b{transform:rotateY(180deg);border-color:var(--acc)}
+.flip .ico{font-size:2.6rem}
+.flip .f strong{font-size:calc(1.6rem*var(--fs))}
+.flip .hint2{font-family:var(--mono);font-size:calc(.7rem*var(--fs));color:var(--mute)}
+.flip .b ul{list-style:none;display:grid;gap:.5rem;font-size:calc(1rem*var(--fs))}
+.flip .b li::before{content:"→ ";color:var(--acc)}
+
+/* ---------- ¿Para quién? ---------- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-bottom:1.4rem}
+.big{font-family:var(--mono);font-weight:800;font-size:calc(clamp(1.8rem,3.4vw,3.2rem)*var(--fs));color:var(--acc);line-height:1}
+.people{display:flex;gap:.4rem;font-size:2rem;margin-top:.5rem}
+.people span{filter:grayscale(1) opacity(.35)}
+.people span.on{filter:none}
+.chips{display:flex;gap:.6rem;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);border-radius:999px;padding:.55rem 1rem;font-size:calc(1rem*var(--fs))}
+.chip.on{border-color:var(--acc);color:#000;background:var(--acc)}
+#typeOut{margin-top:1rem;min-height:3.4em;font-size:calc(1.1rem*var(--fs))}
+#typeOut b{color:var(--acc2);font-weight:500}
+
+/* ---------- Braille ---------- */
+.bcells{display:flex;flex-wrap:wrap;gap:14px;min-height:110px;padding:1.2rem;border-radius:14px;background:#05070a;border:1px solid var(--line)}
+.bc{display:grid;grid-template-columns:repeat(2,18px);gap:7px;padding:8px;border-radius:6px;background:#141b25}
+.bc i{width:18px;height:18px;border-radius:50%;background:#222c3a;transform:scale(.55);transition:transform .35s cubic-bezier(.3,1.6,.5,1),background .35s}
+.bc i.up{background:var(--acc);transform:scale(1);box-shadow:0 0 10px rgba(212,255,58,.5)}
+.bc.sp{background:transparent}
+.bc-label{font-family:var(--mono);font-size:.7rem;color:var(--mute);text-align:center;grid-column:span 2}
+.tin{width:100%;margin-top:1rem;background:transparent;border:1.5px solid var(--line);color:var(--ink);font:inherit;font-size:calc(1.2rem*var(--fs));padding:.65rem 1rem;border-radius:10px}
+.tin:focus{border-color:var(--acc);outline:none}
+.prices{display:grid;gap:.9rem;margin-top:1.6rem}
+.price{display:grid;grid-template-columns:9.5rem 1fr 5.5rem;align-items:center;gap:.8rem;font-size:calc(.95rem*var(--fs))}
+.price .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.price .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width 1.2s .5s}
+.slide.active .price .bar i{width:var(--w)}
+.price b{font-family:var(--mono);text-align:right;color:var(--acc)}
+
+/* ---------- Perkins ---------- */
+.pk{display:flex;gap:.6rem;align-items:flex-end;justify-content:center;margin:1rem 0}
+.pk button{width:66px;height:74px;border-radius:12px 12px 18px 18px;border:2px solid var(--line);background:#161e29;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);transition:transform .08s,background .1s}
+.pk button b{font-size:calc(1.3rem*var(--fs))}
+.pk button small{font-size:.65rem;color:var(--mute)}
+.pk button.down{transform:translateY(5px);background:var(--acc);color:#000;border-color:var(--acc)}
+.pk button.down small{color:#000}
+.pk .gap{width:30px}
+.pk button.want{border-color:var(--acc);border-style:dashed;animation:want 1s ease-in-out infinite}
+@keyframes want{50%{box-shadow:0 0 0 5px rgba(212,255,58,.3)}}
+.pkgoal{display:flex;gap:.8rem;align-items:center;margin-bottom:.8rem}
+#pkWord{font-size:calc(2.2rem*var(--fs));letter-spacing:.25em;font-weight:800;color:var(--mute)}
+#pkWord .ok{color:var(--acc)}#pkWord .now{color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:6px}
+#pkGoal{font-size:calc(1.05rem*var(--fs));margin-top:.3rem;min-height:1.4em}
+#pkGoal b{color:var(--acc)}
+#pkOut{font-family:var(--mono);font-size:calc(1.6rem*var(--fs));min-height:1.5em;border-bottom:2px solid var(--line);padding:.1rem 0;letter-spacing:.08em}
+#pkPrev{display:flex;align-items:center;min-height:90px;min-width:70px}
+#pkFeed{font-family:var(--mono);font-size:calc(.85rem*var(--fs));min-height:1.3em;margin-top:.4rem}
+#pkFeed.good{color:var(--acc)}#pkFeed.bad{color:var(--warn)}
+
+/* ---------- Impresión + IA ---------- */
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.3rem}
+.paper{background:#f3efe4;border-radius:6px;height:130px;margin:1rem 0;padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+.paper .bc{background:transparent;grid-template-columns:repeat(2,11px);gap:5px;padding:2px}
+.paper .bc i{width:11px;height:11px;background:transparent;transform:none}
+.paper .bc i.up{background:#f3efe4;box-shadow:inset -2px -2px 3px rgba(0,0,0,.25),1px 1px 2px rgba(0,0,0,.35);animation:emb .25s both}
+@keyframes emb{from{transform:scale(0)}}
+.ai-log{font-family:var(--mono);font-size:calc(.85rem*var(--fs));min-height:5.5em;margin:1rem 0;color:var(--acc2);white-space:pre-line}
+
+/* ---------- Lupa ---------- */
+.board-wrap{position:relative;border-radius:14px;overflow:hidden;cursor:none;border:1px solid var(--line)}
+.board{background:#f7f6f1;color:#1d232c;padding:1.6rem 1.8rem;font-size:calc(.78rem*var(--fs));line-height:1.5}
+.board h3{font-size:calc(1.05rem*var(--fs));margin-bottom:.5rem}
+.board .q{font-size:calc(1rem*var(--fs));font-weight:700;margin-top:.8rem;border-left:4px solid #1d232c;padding-left:.7rem}
+.board .tiny{font-size:calc(.6rem*var(--fs));color:#555}
+.lens{position:absolute;width:230px;height:230px;border-radius:50%;overflow:hidden;pointer-events:none;display:none;
+  border:4px solid var(--acc);box-shadow:0 10px 40px rgba(0,0,0,.6);background:#f7f6f1}
+.lens.inv{filter:invert(1) hue-rotate(180deg) contrast(1.3)}
+.board-wrap:hover .lens{display:block}
+.lens .board{position:absolute;left:0;top:0;transform-origin:0 0}
+.quote{font-size:calc(clamp(1.3rem,2.2vw,2rem)*var(--fs));font-weight:700;margin-top:1.6rem;line-height:1.1}
+.quote em{font-style:normal;color:var(--acc)}
+
+/* ---------- Daltonismo ---------- */
+.cb-demo{display:flex;gap:1.4rem;align-items:center;transition:filter .3s}
+#plate{width:min(27vh,240px);height:min(27vh,240px);border-radius:50%;background:#f4efe4}
+.cb-side{display:grid;gap:.7rem}
+.light{display:flex;gap:.5rem;background:#1b1f24;padding:.6rem;border-radius:999px;width:max-content}
+.light i{width:34px;height:34px;border-radius:50%}
+.cbars{display:flex;gap:6px;align-items:flex-end;height:80px}
+.cbars i{width:26px;border-radius:4px 4px 0 0}
+
+/* ---------- Eye tracker ---------- */
+.eye-stage{position:relative;height:min(46vh,380px);border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.cal{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 8px rgba(255,93,143,.25);transition:left .7s,top .7s;display:none}
+.targets{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding:1.4rem;align-items:center}
+.target{height:62%;border:1.5px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;font-size:calc(1.15rem*var(--fs))}
+.target .e{font-size:2.4rem}
+.target:hover{border-color:var(--acc2)}
+.eye-msg{position:absolute;left:1.2rem;bottom:1rem;font-family:var(--mono);font-size:calc(.8rem*var(--fs));color:var(--acc)}
+
+/* ---------- Pulsadores ---------- */
+.scan{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.scan div{border:2px solid var(--line);border-radius:14px;padding:1.2rem .6rem;text-align:center;font-size:calc(1.2rem*var(--fs));transition:all .15s}
+.scan div span{display:block;font-size:2.2rem}
+.scan div.hl{border-color:var(--acc);background:rgba(212,255,58,.12);transform:scale(1.04)}
+.scan div.pk2{background:var(--acc);color:#000}
+.scan div{position:relative;overflow:hidden;padding:.8rem .5rem}
+.scan div.hl::after{content:"";position:absolute;left:0;bottom:0;height:5px;background:var(--acc);animation:scanbar var(--scan,1200ms) linear forwards}
+.scan div.pk2::after{display:none}
+@keyframes scanbar{from{width:0}to{width:100%}}
+.switch{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8fb0,var(--warn) 60%,#a3204a);
+  box-shadow:0 10px 0 #6d1231,0 14px 30px rgba(0,0,0,.5);font-family:var(--mono);font-weight:800;color:#fff;transition:transform .08s,box-shadow .08s}
+.switch:active,.switch.press{transform:translateY(8px);box-shadow:0 2px 0 #6d1231}
+.row{display:flex;gap:1.6rem;align-items:center;margin-top:1.4rem}
+
+/* ---------- Sip and puff ---------- */
+.keys{display:flex;gap:.7rem;margin:1rem 0}
+.keys div{width:64px;height:64px;border:2px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:calc(1.4rem*var(--fs));font-weight:800}
+.keys div.hl{border-color:var(--acc);color:var(--acc);background:rgba(212,255,58,.1)}
+.typed{font-family:var(--mono);font-size:calc(2rem*var(--fs));min-height:1.4em;border-bottom:2px solid var(--line);padding:.3rem 0}
+.tube{display:flex;align-items:center;gap:1rem;margin-top:1.2rem;user-select:none}
+.tube button{width:86px;height:86px;border-radius:50%;border:3px solid var(--acc2);font-size:2rem}
+.tube button.press{background:rgba(94,224,255,.2)}
+.meter{flex:1;height:22px;border-radius:11px;background:var(--line);position:relative;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--acc2)}
+.meter i.long{background:var(--acc)}
+.meter::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff;opacity:.6}
+.mlabel{font-family:var(--mono);font-size:calc(.8rem*var(--fs));color:var(--mute);margin-top:.4rem;display:flex;justify-content:space-between}
+
+/* ---------- Voz ---------- */
+.mic{width:130px;height:130px;border-radius:50%;border:3px solid var(--acc);font-size:3rem;position:relative}
+.mic.live{border-color:var(--warn);animation:pulse 1.4s infinite}
+#vText{font-size:calc(1.6rem*var(--fs));min-height:1.4em;font-weight:500}
+#vLog{font-family:var(--mono);font-size:calc(.8rem*var(--fs));color:var(--acc);min-height:1.2em;margin-top:.4rem}
+.cmds{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.cmds span{font-family:var(--mono);font-size:calc(.78rem*var(--fs));border:1px dashed var(--line);border-radius:6px;padding:.3rem .55rem}
+
+/* ---------- SAAC ---------- */
+.strip{display:flex;gap:.5rem;min-height:92px;padding:.7rem;border-radius:12px;background:#f7f6f1;margin-bottom:1rem;flex-wrap:wrap;align-items:center}
+.strip div,.picto button{background:#fff;color:#1d232c;border:3px solid #f2c94c;border-radius:10px;width:78px;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(.8rem*var(--fs));font-weight:700;text-transform:uppercase}
+.strip div span,.picto button span{font-size:1.9rem;line-height:1.1}
+.picto{display:grid;grid-template-columns:repeat(6,78px);gap:.5rem}
+.picto button.v{border-color:#4caf50}.picto button.n{border-color:#f2994a}.picto button.p{border-color:#f2c94c}.picto button.s{border-color:#2d9cdb}
+.picto button:hover{transform:scale(1.06)}
+
+/* ---------- Audio + gaming ---------- */
+.ctrl{display:flex;gap:1.2rem;align-items:center;justify-content:center;background:#e8ecef;border-radius:40px;padding:1.4rem 2rem;width:max-content;margin:1rem 0}
+.ctrl i{width:90px;height:90px;border-radius:50%;background:#1b1f24;box-shadow:inset 0 -6px 0 #000;display:block}
+.ctrl i.s{width:22px;height:22px}
+.bell{display:flex;align-items:center;gap:1rem;margin-top:1rem}
+
+/* ---------- Móvil ---------- */
+.phone{width:250px;height:min(52vh,460px);border-radius:38px;border:10px solid #1b222c;background:linear-gradient(160deg,#1e3a5f,#0d1b2a);padding:2.2rem 1rem 1rem;position:relative;margin:auto}
+.phone::before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:80px;height:20px;border-radius:12px;background:#000}
+.apps{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin-top:.6rem}
+.app{display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:calc(.72rem*var(--fs));color:#fff;padding:.45rem;border-radius:14px;border:3px solid transparent}
+.app span{font-size:2rem;width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
+.app.vo{border-color:#000;box-shadow:0 0 0 3px #fff}
+.pstatus{position:absolute;left:0;right:0;bottom:1rem;text-align:center;font-family:var(--mono);font-size:.7rem;color:#cfe;padding:0 .8rem}
+
+/* ---------- Presupuesto ---------- */
+#budget{width:100%;accent-color:var(--acc);margin:.6rem 0 1rem}
+.budtop{display:grid;grid-template-columns:auto 1fr 9rem;gap:1rem;align-items:center;margin-bottom:.8rem}
+.budtop #budget{margin:0}
+.bud{display:grid;gap:.5rem}
+.bud div{display:grid;grid-template-columns:1fr 6rem;column-gap:1rem;padding:.5rem .9rem;border:1.5px solid var(--line);border-radius:10px;opacity:.5;transition:all .25s}
+.bud div span{font-weight:700}
+.bud div b{font-family:var(--mono);text-align:right}
+.bud div small{grid-column:1 / -1;color:var(--mute);font-size:calc(.82rem*var(--fs));line-height:1.3;margin-top:.15rem}
+.bud div.ok{opacity:1;border-color:var(--acc)}
+.bud div.ok b{color:var(--acc)}
+.bud div.ok small{color:var(--ink)}
+#budV{text-align:right;font-family:var(--mono);font-size:calc(1.5rem*var(--fs));color:var(--acc);font-weight:800}
+
+/* ---------- Ley ---------- */
+.tl{position:relative;display:grid;grid-template-columns:repeat(5,1fr);margin:2rem 0 1.4rem}
+.tl::before{content:"";position:absolute;left:0;right:0;top:19px;height:3px;background:var(--line)}
+.tl button{position:relative;display:flex;flex-direction:column;align-items:center;gap:.6rem;font-family:var(--mono);font-size:calc(1rem*var(--fs));font-weight:800}
+.tl button i{width:40px;height:40px;border-radius:50%;border:3px solid var(--line);background:var(--bg);transition:all .2s}
+.tl button.on i{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 7px rgba(212,255,58,.2)}
+.tl button.on{color:var(--acc)}
+#tlOut{min-height:7.5rem}
+#tlOut h3{font-size:calc(1.5rem*var(--fs));margin-bottom:.4rem}
+
+/* ---------- Quiz ---------- */
+.qcard{max-width:900px}
+#qText{font-size:calc(clamp(1.4rem,2.4vw,2.2rem)*var(--fs));font-weight:500;line-height:1.2;margin-bottom:1.4rem;min-height:2.6em}
+.qopts{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.qopts button{border:2px solid var(--line);border-radius:14px;padding:1.2rem 1rem;font-size:calc(1.1rem*var(--fs));text-align:left;background:var(--panel)}
+.qopts button span{display:block;font-size:2rem;margin-bottom:.3rem}
+.qopts button:hover{border-color:var(--acc2)}
+.qopts button.good{border-color:var(--acc);background:rgba(212,255,58,.15)}
+.qopts button.bad{border-color:var(--warn);background:rgba(255,93,143,.12)}
+.qbar{display:flex;justify-content:space-between;align-items:center;margin-top:1.3rem;font-family:var(--mono);font-size:calc(.85rem*var(--fs));color:var(--mute)}
+#qFeed{color:var(--acc);min-height:1.4em;margin-top:1rem;font-size:calc(1.05rem*var(--fs))}
+
+/* ---------- Conclusiones ---------- */
+.concl{display:grid;grid-template-columns:repeat(2,1fr);gap:1.2rem;margin-top:1rem}
+.concl .panel{font-size:calc(1.35rem*var(--fs));font-weight:500;min-height:9rem;display:flex;flex-direction:column;justify-content:space-between}
+.concl .n{font-family:var(--mono);color:var(--acc);font-size:calc(.8rem*var(--fs))}
+
+/* ---------- Fin ---------- */
+.fin-b{display:flex;gap:16px;margin-bottom:2rem}
+.fin-b .bc{grid-template-columns:repeat(2,26px);gap:10px;padding:12px}
+.fin-b .bc i{width:26px;height:26px}
+
+@media (max-width:900px){.grid2,.cols3,.flips,.concl,.stats,.qopts{grid-template-columns:1fr}.slide{overflow:auto;justify-content:flex-start;padding-top:12vh}}
+</style>
+</head>
+<body>
+
+<!-- Filtros para simular daltonismo -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="f-prot"><feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-deut"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-trit"><feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-achr"><feColorMatrix type="matrix" values="0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0 0 0 1 0"/></filter>
+</svg>
+
+<div id="brand">GRUPO 1 // <b>HARDWARE</b></div>
+<div id="tools" role="toolbar" aria-label="Opciones de accesibilidad">
+  <button id="tVoice" title="Control por voz">🎙 VOZ</button>
+  <button id="tRead" title="Leer diapositiva en voz alta (L)">🔊 LEER</button>
+  <button id="tCC" aria-pressed="true" title="Subtítulos">CC</button>
+  <button id="tMinus" title="Reducir texto (-)">A−</button>
+  <button id="tPlus" title="Aumentar texto (+)">A+</button>
+  <button id="tHC" aria-pressed="false" title="Alto contraste (C)">◐ CONTRASTE</button>
+  <button id="tSim" title="Simular discapacidad visual (V)">👁 SIMULAR: NO</button>
+  <button id="tHelp" title="Controles (H)">?</button>
+</div>
+
+<main id="deck">
+
+<!-- INICIO -->
+<section class="slide" data-id="inicio" data-name="PORTADA" data-read="Hardware de accesibilidad. Dispositivos que permiten usar el ordenador a personas con discapacidad. Presentación del Grupo 1: Diego, Juan y Ángela.">
+  <div id="boot"></div>
+  <div id="title1" class="cover">
+    <div>
+      <div class="tag">PRESENTACIÓN · GRUPO 1 · DICIEMBRE 2026</div>
+      <h1>Hardware<br>de <em>accesibilidad</em></h1>
+      <p class="lead" style="margin-top:1.4rem">Dispositivos que permiten usar el ordenador a personas con discapacidad.</p>
+      <div class="team"><span>Diego H</span><span>Juan</span><span>Ángela</span></div>
+      <div class="sys">[ SYS://ACCESS_MODE — ONLINE ] &nbsp;·&nbsp; pulsa → o mira el borde derecho 1,5 s</div>
+    </div>
+    <div class="orbit" aria-hidden="true">
+      <div class="ring">
+        <span style="--a:0deg">👁</span><span style="--a:45deg">🌬️</span><span style="--a:90deg">🔍</span><span style="--a:135deg">🎧</span>
+        <span style="--a:180deg">🎮</span><span style="--a:225deg">🖲️</span><span style="--a:270deg">🎙</span><span style="--a:315deg">⌨️</span>
+      </div>
+      <div class="core">
+        <div class="bc big-cell" id="coverCell"><i data-n="1"></i><i data-n="4"></i><i data-n="2"></i><i data-n="5"></i><i data-n="3"></i><i data-n="6"></i></div>
+        <div class="core-l mono" id="coverLetter">A</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DEFINICIÓN -->
+<section class="slide" data-id="def" data-name="DEFINICIÓN" data-read="¿Qué es el hardware de accesibilidad? Son periféricos y dispositivos físicos que sustituyen o adaptan el teclado, el ratón, la pantalla o el sonido. También se llaman productos de apoyo o ayudas técnicas. Hay dispositivos de entrada, que sustituyen al teclado y al ratón, y de salida, que sustituyen a la pantalla o al sonido. Se conectan por USB o Bluetooth y trabajan junto al software, como el lector de pantalla. Y no son solo para discapacidades permanentes: también sirven en una lesión temporal o con la edad.">
+  <div class="tag r" data-tag="definición"></div>
+  <h2 class="r">¿Qué es el hardware de <em>accesibilidad</em>?</h2>
+  <div class="def-grid r">
+    <div>
+      <p class="lead" style="max-width:none;margin-bottom:1.1rem">Periféricos y dispositivos físicos que <b style="color:var(--ink)">sustituyen o adaptan</b> el teclado, el ratón, la pantalla o el sonido.</p>
+      <ul class="list">
+        <li>También se llaman <b>productos de apoyo</b> o <b>ayudas técnicas</b>.</li>
+        <li><b>De entrada</b>: sustituyen al teclado y al ratón para <i>dar órdenes</i> al ordenador (eye tracker, pulsadores, teclado braille…).</li>
+        <li><b>De salida</b>: sustituyen a la pantalla o al sonido para <i>recibir información</i> (línea braille, impresora braille, audífonos…).</li>
+        <li>Se conectan por <b>USB o Bluetooth</b> y funcionan junto al <b>software</b>: lector de pantalla, sistema operativo…</li>
+        <li>No son solo para discapacidades permanentes: también ayudan en una <b>lesión temporal</b> (un brazo roto) o con la <b>edad</b>.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="hint">Pasa el cursor o haz clic en cada periférico ↓</div>
+      <div class="flips two">
+        <button class="flip dw" data-flip><div class="in">
+          <div class="f"><span class="ico">⌨️</span><span class="io io-in">ENTRADA</span><strong>Teclado</strong></div>
+          <div class="b"><strong>Se sustituye por…</strong><ul><li>Teclados ampliados</li><li>Teclado braille</li><li>Sip-and-puff</li></ul></div>
+        </div></button>
+        <button class="flip dw" data-flip><div class="in">
+          <div class="f"><span class="ico">🖱️</span><span class="io io-in">ENTRADA</span><strong>Ratón</strong></div>
+          <div class="b"><strong>Se sustituye por…</strong><ul><li>Eye tracker</li><li>HeadMouse</li><li>Trackball y pulsadores</li></ul></div>
+        </div></button>
+        <button class="flip dw" data-flip><div class="in">
+          <div class="f"><span class="ico">🖥️</span><span class="io io-out">SALIDA</span><strong>Pantalla</strong></div>
+          <div class="b"><strong>Se sustituye por…</strong><ul><li>Línea braille</li><li>Lupas electrónicas</li><li>Gafas con IA</li></ul></div>
+        </div></button>
+        <button class="flip dw" data-flip><div class="in">
+          <div class="f"><span class="ico">🔈</span><span class="io io-out">SALIDA</span><strong>Sonido</strong></div>
+          <div class="b"><strong>Se sustituye por…</strong><ul><li>Audífonos (AirPods Pro)</li><li>Bucle magnético</li><li>Avisadores luminosos</li></ul></div>
+        </div></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ¿PARA QUIÉN? -->
+<section class="slide" data-id="quien" data-name="¿PARA QUIÉN?" data-read="¿Para quién es? Según la OMS, unos 1.300 millones de personas, una de cada seis en el mundo, tienen una discapacidad importante. En España, según el INE, 4,38 millones de personas afirmaron tener algún tipo de discapacidad en 2020, y los problemas de movilidad fueron los más frecuentes.">
+  <div class="tag r" data-tag="¿para quién?"></div>
+  <h2 class="r">¿Para <em>quién</em> es?</h2>
+  <div class="stats r">
+    <div class="panel"><div class="big" data-count="1300">0</div><div class="small" style="margin-top:.5rem">millones de personas en el mundo con una discapacidad importante (OMS)</div></div>
+    <div class="panel"><div class="big">1 de 6</div><div class="people" id="people"><span>🧍</span><span>🧍</span><span>🧍</span><span>🧍</span><span>🧍</span><span>🧍</span></div></div>
+    <div class="panel"><div class="big" data-count="4.38" data-dec="2">0</div><div class="small" style="margin-top:.5rem">millones en España (INE, 2020). La movilidad es el tipo más frecuente.</div></div>
+  </div>
+  <div class="r">
+    <div class="hint">Elige un tipo de discapacidad para ver qué hardware la cubre:</div>
+    <div class="chips" id="chips">
+      <button class="chip" data-t="visual">👁 Visual</button>
+      <button class="chip" data-t="auditiva">👂 Auditiva</button>
+      <button class="chip" data-t="motora">🦾 Motora</button>
+      <button class="chip" data-t="habla">💬 Habla y comunicación</button>
+    </div>
+    <div id="typeOut" class="small"></div>
+  </div>
+  <p class="src r">Fuentes: OMS, nota descriptiva «Discapacidad» (2023) · INE, Encuesta EDAD 2020</p>
+</section>
+
+<!-- LÍNEA BRAILLE -->
+<section class="slide" data-id="braille" data-name="LÍNEA BRAILLE" data-read="Línea braille. Convierte el contenido en pantalla en puntos táctiles que suben y bajan en celdas braille. La lectura la realiza el lector de pantalla: NVDA, JAWS o VoiceOver. Conexión USB y Bluetooth a varios dispositivos.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="línea braille"></div>
+      <h2 class="r">Línea<br><em>braille</em></h2>
+      <p class="lead r">Convierte el contenido en pantalla en <b style="color:var(--ink)">puntos táctiles</b> que suben y bajan en celdas braille.</p>
+      <ul class="list r" style="margin-top:1.4rem">
+        <li>La lectura la realiza el lector de pantalla: <b>NVDA, JAWS, VoiceOver</b>.</li>
+        <li>Conexión <b>USB y Bluetooth</b> a varios dispositivos.</li>
+      </ul>
+    </div>
+    <div class="r">
+      <div class="hint">Escribe algo y mira cómo suben los puntos ↓</div>
+      <div class="bcells" id="bout" aria-hidden="true"></div>
+      <input id="bin" class="tin" value="hola clase" maxlength="18" aria-label="Texto para convertir a braille">
+      <div class="prices">
+        <div class="price"><span>Orbit Reader 20</span><div class="bar"><i style="--w:25%"></i></div><b>699 $</b></div>
+        <div class="price"><span>Focus 14 Blue</span><div class="bar"><i style="--w:46%"></i></div><b>1.295 $</b></div>
+        <div class="price"><span>Focus 40 Blue</span><div class="bar"><i style="--w:100%"></i></div><b>2.795 $</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PERKINS -->
+<section class="slide" data-id="perkins" data-name="ESCRIBIR EN BRAILLE" data-read="Escribir en braille. La máquina Perkins tiene seis teclas, una por cada punto de la celda, que se pulsan a la vez. Muchas líneas braille incorporan este mismo teclado, y los móviles permiten escribir braille en la pantalla táctil.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="escribir en braille"></div>
+      <h2 class="r">Escribir<br>en <em>braille</em></h2>
+      <ul class="list r">
+        <li><b>Máquina Perkins</b>: 6 teclas, una por cada punto. Se pulsan <b>a la vez</b>, como un acorde.</li>
+        <li>Muchas <b>líneas braille</b> llevan este teclado, y los móviles permiten escribir braille en la <b>pantalla táctil</b>.</li>
+      </ul>
+      <div class="r" style="margin-top:1.4rem">
+        <div class="hint">Cómo se usa la demo</div>
+        <ol class="steps">
+          <li>Pon los dedos de la mano izquierda en <b>F D S</b> y los de la derecha en <b>J K L</b>.</li>
+          <li>Cada tecla es <b>un punto</b> de la celda: F=1, D=2, S=3 · J=4, K=5, L=6.</li>
+          <li>Mira la letra que toca: sus teclas <b>parpadean en verde</b>.</li>
+          <li>Pulsa esas teclas <b>a la vez</b> y suéltalas: aparece la letra.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="r panel">
+      <div class="pkgoal">
+        <label class="hint" for="pkTarget" style="margin:0">Palabra a practicar:</label>
+        <input id="pkTarget" class="tin" value="hola" maxlength="14" style="margin:0;width:11rem;padding:.35rem .7rem;font-size:calc(1rem*var(--fs))">
+      </div>
+      <div id="pkWord" class="mono"></div>
+      <div id="pkGoal"></div>
+      <div class="pk" id="pk">
+        <button data-k="s"><b>S</b><small>3</small></button>
+        <button data-k="d"><b>D</b><small>2</small></button>
+        <button data-k="f"><b>F</b><small>1</small></button>
+        <span class="gap"></span>
+        <button data-k="j"><b>J</b><small>4</small></button>
+        <button data-k="k"><b>K</b><small>5</small></button>
+        <button data-k="l"><b>L</b><small>6</small></button>
+      </div>
+      <div style="display:flex;gap:1rem;align-items:center">
+        <div id="pkPrev"></div>
+        <div style="flex:1"><div class="hint" style="margin:0">Lo que has escrito</div><div id="pkOut" aria-live="polite"></div></div>
+      </div>
+      <div id="pkFeed"></div>
+      <div class="btns" style="margin-top:.6rem"><button class="btn" id="pkWrite">↵ ESCRIBIR (con ratón)</button><button class="btn" id="pkClear">EMPEZAR DE NUEVO</button></div>
+      <p class="small" style="margin-top:.5rem">Con ratón: haz clic en las teclas de la letra y luego en «Escribir». Espacio = espacio · ⌫ = borrar.</p>
+    </div>
+  </div>
+</section>
+
+<!-- IMPRESIÓN + IA -->
+<section class="slide" data-id="impresion" data-name="IMPRESIÓN + IA" data-read="Impresoras braille y gafas con inteligencia artificial. Las impresoras braille imprimen en relieve. Con las Ray-Ban Meta y Be My Eyes llamas a un voluntario diciendo: Hey Meta, Be My Eyes. Envision son gafas con IA que convierten el entorno en voz.">
+  <div class="tag r" data-tag="impresión + ia"></div>
+  <h2 class="r">Impresoras braille<br>y <em>gafas con IA</em></h2>
+  <div class="cols3 r">
+    <div class="panel">
+      <strong>Impresoras braille</strong>
+      <p class="small">Imprimen en relieve.</p>
+      <div class="paper" id="paper" aria-hidden="true"></div>
+      <button class="btn" id="printBtn">▶ IMPRIMIR</button>
+    </div>
+    <div class="panel">
+      <strong>Ray-Ban Meta + Be My Eyes</strong>
+      <p class="small">Llamas a un voluntario diciendo <i>"Hey Meta, Be My Eyes"</i>.</p>
+      <div class="ai-log" id="metaLog">&gt; en espera_</div>
+      <button class="btn" id="metaBtn">🎙 “HEY META, BE MY EYES”</button>
+    </div>
+    <div class="panel">
+      <strong>Envision</strong>
+      <p class="small">Gafas con IA que convierten el entorno en voz.</p>
+      <div class="ai-log" id="envLog">&gt; cámara lista_</div>
+      <button class="btn" id="envBtn">📷 DESCRIBIR ESCENA</button>
+    </div>
+  </div>
+</section>
+
+<!-- BAJA VISIÓN -->
+<section class="slide" data-id="lupa" data-name="BAJA VISIÓN" data-read="Baja visión. Lupas electrónicas que amplían texto e imágenes. Transforme HD: telelupa portátil con wifi y OCR, la que presta la ONCE. Permite ver la pizarra y el libro del pupitre. Reproductores DAISY para libros en audio. La accesibilidad no es una opción, es un derecho.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="baja visión"></div>
+      <h2 class="r">Baja<br><em>visión</em></h2>
+      <ul class="list r">
+        <li>Lupas electrónicas que amplían texto e imágenes.</li>
+        <li><b>Transforme HD</b>: telelupa portátil con wifi y OCR, la que presta la ONCE. Permite ver la pizarra y el libro del pupitre.</li>
+        <li>Reproductores <b>DAISY</b> para libros en audio.</li>
+      </ul>
+      <p class="quote r">La accesibilidad no es una opción,<br><em>es un derecho.</em></p>
+    </div>
+    <div class="r">
+      <div class="hint">Pasa el ratón por la pizarra · tecla I = invertir colores</div>
+      <div class="board-wrap" id="bwrap">
+        <div class="board" id="board">
+          <h3>Tema 3 · Hardware de accesibilidad</h3>
+          <p>Una telelupa usa una cámara para ampliar lo que tienes delante y mostrarlo en una pantalla. Puede enfocar de lejos, como la pizarra, o de cerca, como el libro del pupitre.</p>
+          <p class="tiny" style="margin-top:.5rem">Con el OCR, el texto capturado se puede convertir en voz o en texto editable. Así se puede seguir la clase al mismo ritmo que los compañeros.</p>
+          <p class="q">La accesibilidad no es una opción, es un derecho.</p>
+          <p class="tiny" style="margin-top:.6rem">Si estás leyendo esto sin la lupa, probablemente no necesitas una. Hay personas que sí.</p>
+        </div>
+        <div class="lens" id="lens"></div>
+      </div>
+      <button class="btn" id="invBtn" style="margin-top:1rem">◐ INVERTIR CONTRASTE DE LA LUPA</button>
+    </div>
+  </div>
+</section>
+
+<!-- DALTONISMO -->
+<section class="slide" data-id="dalton" data-name="DALTONISMO" data-read="Daltonismo. Es la dificultad para distinguir ciertos colores, sobre todo el rojo y el verde. Los sistemas operativos traen filtros de color, por ejemplo en Windows, en Configuración, Accesibilidad, Filtros de color. Existen gafas como las EnChroma, que ayudan a algunas personas a distinguir mejor los colores, aunque no lo curan. Y la regla de oro: no transmitir información solo con el color.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="daltonismo"></div>
+      <h2 class="r">Ver los colores<br><em>de otra forma</em></h2>
+      <ul class="list r">
+        <li>Dificultad para distinguir ciertos colores, sobre todo <b>rojo y verde</b>.</li>
+        <li>El sistema trae <b>filtros de color</b> (Windows: Configuración → Accesibilidad → Filtros de color).</li>
+        <li>Gafas como las <b>EnChroma</b> ayudan a algunas personas a distinguir mejor los colores, aunque no lo curan.</li>
+        <li>Regla de oro: <b>no dar información solo con el color</b>.</li>
+      </ul>
+    </div>
+    <div class="r">
+      <ol class="steps" style="margin-bottom:1rem">
+        <li>Esto es una <b>lámina de Ishihara</b>, la prueba que usan los oftalmólogos. Hay un <b>número escondido</b> hecho con puntos rosados entre puntos verdes.</li>
+        <li>Preguntad a la clase: <b>¿qué número veis?</b> Con visión normal se lee fácil.</li>
+        <li>Pulsad <b>Protanopia</b> o <b>Deuteranopia</b> (daltonismo rojo-verde): el número <b>se camufla</b>, porque rosa y verde se ven casi iguales.</li>
+      </ol>
+      <div class="cb-demo" id="cbDemo">
+        <canvas id="plate" width="260" height="260" aria-label="Lámina de colores con un número"></canvas>
+        <div class="cb-side">
+          <div class="light"><i style="background:#e53935"></i><i style="background:#fbc02d"></i><i style="background:#43a047"></i></div>
+          <div class="cbars"><i style="height:40%;background:#e53935"></i><i style="height:75%;background:#43a047"></i><i style="height:55%;background:#fb8c00"></i><i style="height:90%;background:#1e88e5"></i><i style="height:30%;background:#8e24aa"></i></div>
+        </div>
+      </div>
+      <div class="btns" id="cbBtns" style="margin-top:1.2rem">
+        <button class="btn on" data-f="">Visión normal</button>
+        <button class="btn" data-f="f-prot">Protanopia</button>
+        <button class="btn" data-f="f-deut">Deuteranopia</button>
+        <button class="btn" data-f="f-trit">Tritanopia</button>
+        <button class="btn" data-f="f-achr">Acromatopsia</button>
+        <button class="btn" id="cbReveal" style="border-color:var(--acc2);color:var(--acc2)">¿QUÉ NÚMERO ERA?</button>
+      </div>
+      <div id="cbInfo" class="small" style="margin-top:.7rem;min-height:2.6em"></div>
+    </div>
+  </div>
+</section>
+
+<!-- EYE TRACKER -->
+<section class="slide" data-id="eye" data-name="EYE TRACKING" data-read="Eye tracker. Controla el ordenador con la mirada. Captura el reflejo en los ojos y calcula dónde miras. Debe calibrarse antes de usarlo. Interactúas mirando, lo que se llama dwell, o con un pulsador. Windows trae Control ocular, compatible con Tobii. Modelos: Tobii Eye Tracker 4C y Tobii Dynavox PCEye.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="eye tracking"></div>
+      <h2 class="r">Eye<br><em>tracker</em></h2>
+      <ul class="list r">
+        <li>Controla el ordenador <b>con la mirada</b>.</li>
+        <li>Captura el reflejo en los ojos y calcula dónde miras.</li>
+        <li>Debe <b>calibrarse</b> antes de usarlo.</li>
+        <li>Interactúas mirando (<b>dwell</b>) o con pulsador.</li>
+        <li>Windows trae <b>Control ocular</b>, compatible con Tobii.</li>
+      </ul>
+      <p class="small mono r" style="margin-top:1.2rem">TOBII EYE TRACKER 4C · TOBII DYNAVOX PCEYE</p>
+    </div>
+    <div class="r">
+      <div class="eye-stage" id="eyeStage">
+        <div class="cal" id="cal"></div>
+        <div class="targets" id="targets" style="visibility:hidden">
+          <div class="target dw" data-say="Abriendo el navegador"><span class="e">🌐</span>Abrir</div>
+          <div class="target dw" data-say="Abriendo el teclado en pantalla"><span class="e">⌨️</span>Escribir</div>
+          <div class="target dw" data-say="Hola, me llamo Diego"><span class="e">💬</span>Hablar</div>
+        </div>
+        <div class="eye-msg" id="eyeMsg">&gt; sin calibrar</div>
+      </div>
+      <button class="btn" id="calBtn" style="margin-top:1rem">◎ CALIBRAR</button>
+    </div>
+  </div>
+</section>
+
+<!-- PULSADORES -->
+<section class="slide" data-id="pulsadores" data-name="CONTROL ALTERNATIVO" data-read="Ratón de cabeza, joysticks y pulsadores. Alternativas al ratón para personas que no pueden usar las manos con precisión. HeadMouse: visión artificial que convierte movimientos de cabeza en movimientos del ratón. BIGtrack: trackball de bola de 7,5 centímetros con entrada para pulsadores. Pulsadores de mano, pie, mentón o parpadeo.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="control alternativo"></div>
+      <h2 class="r">Ratón de cabeza,<br>joysticks y <em>pulsadores</em></h2>
+      <p class="lead r">Alternativas al ratón para personas que no pueden usar las manos con precisión.</p>
+      <ul class="list r" style="margin-top:1.2rem">
+        <li><b>HeadMouse</b>: visión artificial que convierte movimientos de cabeza en movimientos del ratón.</li>
+        <li><b>BIGtrack</b>: trackball de bola de 7,5 cm con entrada para pulsadores.</li>
+        <li>Pulsadores de mano, pie, mentón o parpadeo.</li>
+      </ul>
+    </div>
+    <div class="r">
+      <ol class="steps" style="margin-bottom:1rem">
+        <li>Las casillas se iluminan <b>solas, una detrás de otra</b>. Esto se llama <b>barrido</b>.</li>
+        <li>Espera a que se ilumine la que quieres decir (la barra verde marca el tiempo).</li>
+        <li>Pulsa el <b>botón rojo</b> o la <b>barra espaciadora</b>: se selecciona y se dice en voz alta.</li>
+      </ol>
+      <div class="scan" id="scan">
+        <div data-say="Quiero agua"><span>💧</span>Agua</div>
+        <div data-say="Tengo hambre"><span>🍎</span>Comer</div>
+        <div data-say="Necesito ayuda"><span>🙋</span>Ayuda</div>
+        <div data-say="Sí"><span>👍</span>Sí</div>
+        <div data-say="No"><span>👎</span>No</div>
+        <div data-say="Gracias por escucharnos"><span>❤️</span>Gracias</div>
+      </div>
+      <div class="row">
+        <button class="switch" id="switchBtn" aria-label="Pulsador">PULSA</button>
+        <div style="flex:1">
+          <div class="mono" id="scanOut" style="font-size:calc(1.3rem*var(--fs));color:var(--acc);min-height:1.5em">&gt;</div>
+          <div class="btns" id="scanSpeed" style="margin-top:.6rem">
+            <button class="btn" data-ms="1800">🐢 LENTO</button><button class="btn on" data-ms="1200">NORMAL</button><button class="btn" data-ms="700">🐇 RÁPIDO</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIP AND PUFF -->
+<section class="slide" data-id="sip" data-name="SIP-AND-PUFF" data-read="Sip-and-puff y teclados adaptados. Control total soplando o aspirando por un tubo. Carcasas de teclado, teclados ampliados y licornios. enPathia: ratón, teclado e interfaz de pulsadores en un solo producto.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="sip-and-puff"></div>
+      <h2 class="r">Sip-and-puff<br>y <em>teclados adaptados</em></h2>
+      <ul class="list r">
+        <li>Control total <b>soplando o aspirando</b> por un tubo.</li>
+        <li>Carcasas de teclado, teclados ampliados y licornios.</li>
+        <li><b>enPathia</b>: ratón, teclado e interfaz de pulsadores en un solo producto.</li>
+      </ul>
+    </div>
+    <div class="r panel">
+      <div class="hint">Mantén Espacio (o el botón) como si soplaras</div>
+      <div class="keys" id="keys"><div>A</div><div>H</div><div>L</div><div>O</div><div>␣</div><div>⌫</div></div>
+      <div class="typed" id="typed"></div>
+      <div class="tube">
+        <button id="puffBtn" aria-label="Tubo: mantener para soplar">🌬️</button>
+        <div style="flex:1">
+          <div class="meter"><i id="meterI"></i></div>
+          <div class="mlabel"><span>soplo corto → siguiente</span><span>soplo largo → escribir</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VOZ -->
+<section class="slide" data-id="voz" data-name="CONTROL POR VOZ" data-read="Control por voz. Un buen micrófono permite manejar el ordenador hablando. Windows 11 trae Acceso por voz, y existen programas como Dragon. El mismo reconocimiento genera subtítulos en directo, que ayudan a las personas sordas. Activad el micrófono y decid: siguiente.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="control por voz"></div>
+      <h2 class="r">Control<br>por <em>voz</em></h2>
+      <ul class="list r">
+        <li>Un buen <b>micrófono</b> (de diadema o con cancelación de ruido) permite manejar el ordenador hablando.</li>
+        <li>Windows 11 trae <b>Acceso por voz</b>. También hay programas como <b>Dragon</b>.</li>
+        <li>El mismo reconocimiento crea <b>subtítulos en directo</b>, que ayudan a las personas sordas.</li>
+      </ul>
+    </div>
+    <div class="r panel" style="text-align:center">
+      <button class="mic" id="micBtn" aria-label="Activar control por voz">🎙</button>
+      <div class="hint" style="margin-top:1rem" id="vState">Pulsa el micro y di un comando</div>
+      <div id="vText" aria-live="polite"></div>
+      <div id="vLog"></div>
+      <div class="cmds" style="justify-content:center"><span>«siguiente»</span><span>«anterior»</span><span>«contraste»</span><span>«más grande»</span><span>«más pequeño»</span><span>«leer»</span><span>«inicio»</span></div>
+      <input id="vInput" class="tin" placeholder="Sin micro: escribe el comando y pulsa Enter" aria-label="Escribir comando de voz">
+    </div>
+  </div>
+</section>
+
+<!-- SAAC -->
+<section class="slide" data-id="saac" data-name="COMUNICADORES" data-read="Comunicadores y pictogramas. Los sistemas aumentativos y alternativos de comunicación, SAAC, ayudan a quien no puede hablar o tiene dificultades con el lenguaje. Hay tablets comunicadoras que hablan por la persona. En España se usan mucho los pictogramas de ARASAAC, que son gratuitos.">
+  <div class="tag r" data-tag="comunicadores"></div>
+  <h2 class="r">Comunicadores y <em>pictogramas</em></h2>
+  <div class="grid2 r" style="grid-template-columns:.8fr 1.2fr;align-items:start">
+    <ul class="list">
+      <li><b>SAAC</b>: sistemas aumentativos y alternativos de comunicación, para quien no puede hablar o tiene dificultades con el lenguaje.</li>
+      <li><b>Tablets comunicadoras</b> que hablan por la persona; se manejan con el dedo, la mirada o un pulsador.</li>
+      <li>En España se usan mucho los pictogramas de <b>ARASAAC</b>, que son gratuitos.</li>
+    </ul>
+    <div>
+      <div class="hint">Construye una frase tocando pictogramas y pulsa «hablar»</div>
+      <div class="strip" id="strip" aria-live="polite"></div>
+      <div class="picto" id="picto"></div>
+      <div class="btns" style="margin-top:1rem"><button class="btn" id="saySent">🔊 HABLAR</button><button class="btn" id="delSent">⌫ BORRAR</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- AUDIO + GAMING -->
+<section class="slide" data-id="audio" data-name="AUDIO + GAMING" data-read="Accesibilidad auditiva y videojuegos. Los AirPods Pro 2 y 3 funcionan como audífono para pérdida leve o moderada. Bucle magnético y avisadores luminosos o con vibración. Xbox Adaptive Controller y Logitech Adaptive Gaming Kit, por 79,99 euros.">
+  <div class="tag r" data-tag="audio + gaming"></div>
+  <h2 class="r">Accesibilidad auditiva<br>y <em>videojuegos</em></h2>
+  <div class="grid2 r" style="align-items:start">
+    <div>
+      <ul class="list">
+        <li><b>AirPods Pro 2 y 3</b> como audífono para pérdida leve o moderada.</li>
+        <li><b>Bucle magnético</b> y avisadores luminosos o con vibración.</li>
+      </ul>
+      <div class="bell">
+        <button class="btn" id="bellBtn">🔔 TOCAR EL TIMBRE</button>
+        <span class="small">(sin sonido: solo luz y vibración)</span>
+      </div>
+    </div>
+    <div class="panel">
+      <strong>Xbox Adaptive Controller</strong> y <strong>Logitech Adaptive Gaming Kit</strong> <span class="mono" style="color:var(--acc)">(79,99 €)</span>
+      <div class="ctrl" aria-hidden="true"><i></i><i class="s"></i><i class="s"></i><i></i></div>
+      <p class="small">Dos botones enormes y entradas para conectar pulsadores, joysticks y botones adaptados del kit.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MÓVIL -->
+<section class="slide" data-id="movil" data-name="EL MÓVIL" data-read="El móvil también es hardware de accesibilidad. Trae lector de pantalla: VoiceOver en iPhone y TalkBack en Android. Tiene lupa con la cámara, subtítulos en directo, y se puede manejar con pulsadores. Con Escucha en directo, el iPhone hace de micrófono y el sonido llega a los AirPods.">
+  <div class="grid2">
+    <div>
+      <div class="tag r" data-tag="el móvil"></div>
+      <h2 class="r">El móvil ya es<br><em>una ayuda técnica</em></h2>
+      <ul class="list r">
+        <li>Lector de pantalla: <b>VoiceOver</b> (iPhone) y <b>TalkBack</b> (Android).</li>
+        <li><b>Lupa</b> con la cámara y <b>subtítulos en directo</b>.</li>
+        <li>Se puede manejar con <b>pulsadores</b> (Control por botón / Accesibilidad con interruptores).</li>
+        <li><b>Escucha en directo</b>: el iPhone hace de micrófono y el sonido llega a los AirPods.</li>
+      </ul>
+    </div>
+    <div class="r" style="text-align:center">
+      <div class="hint">Lector de pantalla: 1 clic = leer · doble clic = abrir</div>
+      <div class="phone" id="phone">
+        <div class="apps" id="apps">
+          <button class="app" data-n="Teléfono"><span>📞</span>Teléfono</button>
+          <button class="app" data-n="Mensajes"><span>💬</span>Mensajes</button>
+          <button class="app" data-n="Cámara"><span>📷</span>Cámara</button>
+          <button class="app" data-n="Lupa"><span>🔍</span>Lupa</button>
+          <button class="app" data-n="Mapas"><span>🗺️</span>Mapas</button>
+          <button class="app" data-n="Ajustes"><span>⚙️</span>Ajustes</button>
+        </div>
+        <div class="pstatus" id="pstatus">VoiceOver activado</div>
+      </div>
+      <div class="btns" style="justify-content:center;margin-top:1rem">
+        <button class="btn" id="swL">← DESLIZAR</button><button class="btn" id="swR">DESLIZAR →</button><button class="btn" id="dTap">DOBLE TOQUE</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRESUPUESTO -->
+<section class="slide" data-id="precio" data-name="PRESUPUESTO" data-read="¿Cuánto cuesta y quién lo paga? El lector de pantalla y la lupa vienen gratis en el móvil y el ordenador. El kit adaptativo de Logitech sirve para jugar con botones grandes. Las líneas braille Orbit Reader 20, Focus 14 y Focus 40 se diferencian en el número de celdas: cuantas más celdas, más texto se lee a la vez y más caras son. Hay soluciones gratuitas, integradas en el móvil y en el sistema operativo, y dispositivos que cuestan miles. La ONCE presta material a sus afiliados, el CEAPAT asesora sobre productos de apoyo, y las comunidades autónomas tienen ayudas para comprarlos.">
+  <div class="tag r" data-tag="presupuesto"></div>
+  <h2 class="r" style="margin-bottom:1rem">¿Cuánto cuesta y <em>quién lo paga</em>?</h2>
+  <div class="grid2 r" style="grid-template-columns:1.55fr .8fr;gap:3vw;align-items:start">
+    <div class="panel" style="padding:1rem 1.2rem">
+      <div class="budtop"><div class="hint" style="margin:0">Mueve el presupuesto →</div><input type="range" id="budget" min="0" max="3000" step="50" value="0" aria-label="Presupuesto"><div id="budV">0 €</div></div>
+      <div class="bud" id="bud">
+        <div data-p="0"><span>Lector de pantalla y lupa del móvil / PC</span><b>0 €</b>
+          <small>Vienen gratis en el sistema: leen en voz alta lo que hay en pantalla y amplían el texto o la imagen de la cámara.</small></div>
+        <div data-p="79.99"><span>Logitech Adaptive Gaming Kit</span><b>79,99 €</b>
+          <small>Botones grandes, pequeños y gatillos que se conectan al Xbox Adaptive Controller para jugar con la mano, el pie o el codo.</small></div>
+        <div data-p="699"><span>Orbit Reader 20</span><b>699 $</b>
+          <small>Línea braille de 20 celdas, la más asequible. También lee libros de una tarjeta SD sin necesidad de ordenador.</small></div>
+        <div data-p="1295"><span>Focus 14 Blue</span><b>1.295 $</b>
+          <small>Línea braille portátil de 14 celdas con teclado braille. Pensada para llevar con el móvil o la tablet por Bluetooth.</small></div>
+        <div data-p="2795"><span>Focus 40 Blue</span><b>2.795 $</b>
+          <small>Línea braille de 40 celdas para el escritorio: muestra una línea de texto mucho más larga, ideal para estudiar o trabajar con el ordenador.</small></div>
+      </div>
+      <p class="src" style="margin-top:.6rem">Precios de la presentación; $ y € sin convertir.</p>
+    </div>
+    <div>
+      <div class="hint">¿Quién ayuda a pagarlo?</div>
+      <ul class="list">
+        <li><b>ONCE</b>: presta material a sus afiliados (como la telelupa Transforme HD).</li>
+        <li><b>CEAPAT</b>: centro estatal que asesora sobre productos de apoyo.</li>
+        <li><b>Comunidades autónomas</b>: ayudas para comprar productos de apoyo.</li>
+        <li>Y mucho viene <b>gratis</b> en el móvil y el sistema operativo.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- LEY -->
+<section class="slide" data-id="ley" data-name="NORMATIVA" data-read="¿Qué dice la ley? La Directiva europea 2019/882, el Acta Europea de Accesibilidad, se transpuso en España con la Ley 11/2023. Desde el 28 de junio de 2025 obliga a que ordenadores, sistemas operativos, smartphones, tablets, cajeros, terminales de pago y lectores de libros electrónicos sean accesibles.">
+  <div class="tag r" data-tag="normativa"></div>
+  <h2 class="r">¿Qué dice <em>la ley</em>?</h2>
+  <div class="tl r" id="tl">
+    <button data-i="0"><i></i>2019</button>
+    <button data-i="1"><i></i>2023</button>
+    <button data-i="2"><i></i>2025</button>
+    <button data-i="3"><i></i>2030</button>
+    <button data-i="4"><i></i>2045</button>
+  </div>
+  <div class="panel r" id="tlOut"></div>
+  <p class="src r">Fuentes: Directiva (UE) 2019/882 · Ley 11/2023, de 8 de mayo · Consejo de la UE</p>
+</section>
+
+<!-- QUIZ -->
+<section class="slide" data-id="quiz" data-name="¿QUÉ USARÍAS?" data-read="Juego: ¿qué dispositivo usarías? Lee cada caso y elige el hardware más adecuado.">
+  <div class="tag r" data-tag="¿qué usarías?"></div>
+  <h2 class="r">¿Qué <em>usarías</em> tú?</h2>
+  <div class="qcard r">
+    <div id="qText"></div>
+    <div class="qopts" id="qOpts"></div>
+    <div id="qFeed" aria-live="polite"></div>
+    <div class="qbar"><span id="qNum"></span><span id="qScore"></span><button class="btn" id="qNext">SIGUIENTE CASO →</button></div>
+  </div>
+</section>
+
+<!-- CONCLUSIONES -->
+<section class="slide" data-id="concl" data-name="CONCLUSIONES" data-read="Conclusiones. Tecnología usable para todos. Soluciones para todos los presupuestos. Se integra con el software. Diseñar para todos mejora para todos.">
+  <div class="tag r" data-tag="conclusiones"></div>
+  <h2 class="r">Conclusiones</h2>
+  <div class="concl">
+    <div class="panel dw r"><span class="n">01</span>Tecnología usable para todos</div>
+    <div class="panel dw r"><span class="n">02</span>Soluciones para todos los presupuestos</div>
+    <div class="panel dw r"><span class="n">03</span>Se integra con el software</div>
+    <div class="panel dw r"><span class="n">04</span>Diseñar para todos <em style="font-style:normal;color:var(--acc)">mejora para todos</em></div>
+  </div>
+</section>
+
+<!-- FIN -->
+<section class="slide" data-id="fin" data-name="END_OF_LINE" data-read="¡Gracias! ¿Preguntas? Gracias por vuestra atención.">
+  <div class="fin-b r" id="finB" aria-hidden="true"></div>
+  <h1 class="r">¡Gracias!<br><em>¿Preguntas?</em></h1>
+  <p class="lead r" style="margin-top:1.4rem">Gracias por vuestra atención. — Diego H · Juan · Ángela</p>
+  <p class="sys r">[ EOF — ESTA PRESENTACIÓN SE PUEDE USAR CON TECLADO, MIRADA, PULSADOR, SOPLO, BRAILLE Y VOZ ]</p>
+</section>
+
+</main>
+
+<div class="edge l dw" id="edgeL" aria-hidden="true">‹</div>
+<div class="edge rr dw" id="edgeR" aria-hidden="true">›</div>
+
+<footer id="hud">
+  <div id="where"></div>
+  <div id="progress" aria-hidden="true"></div>
+  <button class="navb" id="prevB" aria-label="Anterior">‹</button>
+  <button class="navb" id="nextB" aria-label="Siguiente">›</button>
+</footer>
+
+<div id="cc" role="status" aria-live="polite"></div>
+<div id="flash"></div>
+<div id="tunnel"></div>
+<div id="gaze"></div>
+
+<div id="help" role="dialog" aria-label="Controles">
+  <div class="panel">
+    <div class="tag">CONTROLES // SYS://HELP</div>
+    <table>
+      <tr><td>← → / RePág AvPág</td><td>Cambiar diapositiva</td></tr>
+      <tr><td>Mirar un borde 1,5 s</td><td>Avanzar o retroceder (dwell)</td></tr>
+      <tr><td>🎙 VOZ</td><td>Control por voz: «siguiente», «anterior»…</td></tr>
+      <tr><td>L</td><td>Leer la diapositiva en voz alta</td></tr>
+      <tr><td>C</td><td>Alto contraste</td></tr>
+      <tr><td>+ / −</td><td>Tamaño del texto</td></tr>
+      <tr><td>V</td><td>Simular baja visión (borrosa / túnel)</td></tr>
+      <tr><td>F D S J K L</td><td>Teclado braille (diapositiva Perkins)</td></tr>
+      <tr><td>Espacio / Enter</td><td>Pulsador · Soplo</td></tr>
+      <tr><td>I</td><td>Invertir lupa</td></tr>
+      <tr><td>F</td><td>Pantalla completa (fuera de Perkins)</td></tr>
+      <tr><td>H / Esc</td><td>Mostrar / ocultar esta ayuda</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const slides=$$('.slide');
+const N=slides.length;
+let cur=0, fs=1, ccOn=true;
+const pad=n=>String(n).padStart(2,'0');
+const id=()=>slides[cur].dataset.id;
+
+/* numerar etiquetas automáticamente */
+slides.forEach((s,i)=>s.querySelectorAll('[data-tag]').forEach(t=>t.textContent=`${pad(i+1)} // ${t.dataset.tag}`));
+
+/* ---------- Voz + subtítulos ---------- */
+let ccTimer;
+function caption(t,ms=4200){ if(!ccOn) return; const cc=$('#cc'); cc.textContent=t; cc.classList.add('show'); clearTimeout(ccTimer); ccTimer=setTimeout(()=>cc.classList.remove('show'),ms); }
+function speak(t,cc=true){
+  if(cc) caption(t,Math.max(3000,t.length*70));
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t); u.lang='es-ES';
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('es')); if(v) u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- Braille ---------- */
+const BR={a:[1],b:[1,2],c:[1,4],d:[1,4,5],e:[1,5],f:[1,2,4],g:[1,2,4,5],h:[1,2,5],i:[2,4],j:[2,4,5],k:[1,3],l:[1,2,3],m:[1,3,4],n:[1,3,4,5],o:[1,3,5],p:[1,2,3,4],q:[1,2,3,4,5],r:[1,2,3,5],s:[2,3,4],t:[2,3,4,5],u:[1,3,6],v:[1,2,3,6],w:[2,4,5,6],x:[1,3,4,6],y:[1,3,4,5,6],z:[1,3,5,6],
+ 'ñ':[1,2,4,5,6],'á':[1,2,3,5,6],'é':[2,3,4,6],'í':[3,4],'ó':[3,4,6],'ú':[2,3,4,5,6],'ü':[1,2,5,6],'.':[3],',':[2],'?':[2,6],'¿':[2,6],'!':[2,3,5],'¡':[2,3,5]};
+const NUM={'1':'a','2':'b','3':'c','4':'d','5':'e','6':'f','7':'g','8':'h','9':'i','0':'j'};
+const ORDER=[1,4,2,5,3,6];
+function toCells(text){
+  const out=[]; let inNum=false;
+  for(const ch of text.toLowerCase()){
+    if(ch===' '){out.push({d:[],l:' '});inNum=false;continue;}
+    if(NUM[ch]){ if(!inNum){out.push({d:[3,4,5,6],l:'#'});inNum=true;} out.push({d:BR[NUM[ch]],l:ch}); continue;}
+    inNum=false; if(BR[ch]) out.push({d:BR[ch],l:ch});
+  }
+  return out;
+}
+function cellEl(c,label){
+  const el=document.createElement('div'); el.className='bc'+(c.d.length?'':' sp');
+  ORDER.forEach(n=>{const i=document.createElement('i'); i.dataset.n=n; el.appendChild(i);});
+  if(label){const l=document.createElement('span');l.className='bc-label';l.textContent=c.l;el.appendChild(l);}
+  return el;
+}
+function raise(el,c,delay=0){ setTimeout(()=>el.querySelectorAll('i').forEach(i=>{ if(c.d.includes(+i.dataset.n)) i.classList.add('up'); }),delay); }
+function renderBraille(){
+  const box=$('#bout'), cells=toCells($('#bin').value); box.innerHTML='';
+  cells.forEach((c,k)=>{const el=cellEl(c,true); box.appendChild(el); raise(el,c,40+k*60);});
+}
+$('#bin').addEventListener('input',renderBraille);
+
+/* ---------- Dwell (permanencia) ---------- */
+function dwell(el,cb,ms=1300){
+  let raf,t0;
+  const stop=()=>{cancelAnimationFrame(raf);el.style.setProperty('--dw',0);};
+  const step=t=>{ if(t0==null)t0=t; const p=Math.min(1,(t-t0)/ms); el.style.setProperty('--dw',p);
+    if(p<1) raf=requestAnimationFrame(step); else { stop(); el.classList.add('done'); setTimeout(()=>el.classList.remove('done'),400); cb(el); } };
+  el.addEventListener('mouseenter',()=>{stop();t0=null;raf=requestAnimationFrame(step);});
+  el.addEventListener('mouseleave',stop);
+  el.addEventListener('click',()=>{stop();cb(el);});
+}
+
+/* ---------- Navegación ---------- */
+const prog=$('#progress');
+slides.forEach(()=>{const c=document.createElement('div');c.className='pcell';c.innerHTML='<i></i><i></i><i></i><i></i><i></i><i></i>';prog.appendChild(c);});
+function go(n){
+  n=Math.max(0,Math.min(N-1,n));
+  const prevId=slides[cur].dataset.id; cur=n;
+  slides.forEach((s,i)=>{s.classList.toggle('active',i===n);s.classList.toggle('past',i<n);});
+  $('#where').textContent=`${pad(n+1)} / ${pad(N)} // ${slides[n].dataset.name}`;
+  [...prog.children].forEach((c,i)=>{c.classList.toggle('on',i<n);c.classList.toggle('cur',i===n);});
+  try{ history.replaceState(null,'','#'+(n+1)); }catch(_){} // en vistas previas protegidas no se puede cambiar la URL
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  leave(prevId); enter(slides[n].dataset.id);
+}
+const next=()=>go(cur+1), prev=()=>go(cur-1);
+$('#nextB').onclick=next; $('#prevB').onclick=prev;
+dwell($('#edgeR'),next,1500); dwell($('#edgeL'),prev,1500);
+
+function enter(sid){
+  document.body.classList.toggle('on-eye',sid==='eye');
+  ({inicio:boot, quien:countUp, braille:renderBraille, dalton:drawPlate, pulsadores:startScan,
+    ley:()=>showTL(0), quiz:()=>{ if(qi===-1) nextQ(); }, fin:finBraille}[sid]||(()=>{}))();
+}
+function leave(sid){ if(sid==='pulsadores') stopScan(); }
+
+/* ---------- Inicio ---------- */
+let booted=false;
+function boot(){
+  if(booted) return; booted=true;
+  const lines=['> iniciando SYS://ACCESS_MODE','> cargando drivers: braille ........ [OK]','> cargando drivers: eye_tracker .... [OK]','> cargando drivers: sip_and_puff ... [OK]','> modo accesible ................. ONLINE'];
+  const box=$('#boot'); let li=0,ci=0;
+  const reveal=()=>{ box.classList.add('gone'); $('#title1').classList.add('show'); coverCycle(); };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ reveal(); return; }
+  (function type(){
+    if(li>=lines.length){ setTimeout(reveal,450); return; }
+    const done=lines.slice(0,li).join('\n')+(li?'\n':'');
+    const curL=lines[li].slice(0,++ci);
+    box.innerHTML=(done+curL).replace(/\[OK\]|ONLINE/g,m=>`<span class="ok">${m}</span>`)+'<span class="cursor"></span>';
+    if(ci>=lines[li].length){li++;ci=0;setTimeout(type,90);} else setTimeout(type,9);
+  })();
+}
+
+/* Portada: la celda braille deletrea ACCESIBLE */
+let coverT=null;
+function coverCycle(){
+  if(coverT) return; const word='accesible'; let i=0;
+  const show=()=>{ const ch=word[i%word.length], d=BR[ch];
+    $$('#coverCell i').forEach(el=>el.classList.toggle('up',d.includes(+el.dataset.n)));
+    $('#coverLetter').innerHTML=word.toUpperCase().split('').map((c,j)=>j===i%word.length?`<span style="color:var(--ink)">${c}</span>`:`<span style="opacity:.35">${c}</span>`).join(''); i++; };
+  show(); coverT=setInterval(show,1100);
+}
+
+/* ---------- Definición ---------- */
+$$('[data-flip]').forEach(b=>dwell(b,el=>el.classList.toggle('open'),1100));
+
+/* ---------- ¿Para quién? ---------- */
+function countUp(){
+  $$('[data-count]').forEach(el=>{ const to=+el.dataset.count, dec=+(el.dataset.dec||0), t0=performance.now();
+    (function f(t){ const p=Math.min(1,(t-t0)/1600), e=1-Math.pow(1-p,3), v=to*e;
+      el.textContent=dec? v.toFixed(dec).replace('.',',') : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); if(p<1) requestAnimationFrame(f); })(t0); });
+  const ps=$$('#people span'); ps.forEach(p=>p.classList.remove('on')); setTimeout(()=>ps[5].classList.add('on'),900);
+}
+const TYPES={
+  visual:'<b>Línea braille</b>, <b>teclado Perkins</b>, <b>impresora braille</b>, <b>telelupa</b>, <b>gafas con IA</b> y el <b>lector de pantalla</b> del móvil.',
+  auditiva:'<b>AirPods Pro</b> como audífono, <b>bucle magnético</b>, <b>avisadores luminosos</b> y <b>subtítulos en directo</b>.',
+  motora:'<b>Eye tracker</b>, <b>HeadMouse</b>, <b>trackball</b>, <b>pulsadores</b>, <b>sip-and-puff</b>, <b>control por voz</b> y <b>Xbox Adaptive Controller</b>.',
+  habla:'<b>Comunicadores</b> con <b>pictogramas</b>, que se pueden manejar con pulsadores o con la mirada.'
+};
+$$('#chips .chip').forEach(c=>c.onclick=()=>{ $$('#chips .chip').forEach(x=>x.classList.toggle('on',x===c)); $('#typeOut').innerHTML='→ '+TYPES[c.dataset.t]; });
+
+/* ---------- Perkins ---------- */
+const PK={f:1,d:2,s:3,j:4,k:5,l:6};
+const REV={}; for(const [ch,d] of Object.entries(BR)){ const key=[...d].sort().join(''); if(!(key in REV)) REV[key]=ch; }
+const pkHeld=new Set(), pkChord=new Set();
+const pkBtn=k=>$(`#pk [data-k="${k}"]`);
+function pkPreview(){ const box=$('#pkPrev'); box.innerHTML=''; if(!pkChord.size) return; const c={d:[...pkChord],l:REV[[...pkChord].sort().join('')]||'?'}; const el=cellEl(c,true); box.appendChild(el); raise(el,c,0); }
+function pkDown(k){ pkHeld.add(k); pkChord.add(PK[k]); pkBtn(k).classList.add('down'); pkPreview(); }
+function pkUp(k){ pkHeld.delete(k); pkBtn(k).classList.remove('down'); if(!pkHeld.size) pkCommit(); }
+let pkTarget='hola', pkPos=0;
+const keyOf=n=>Object.keys(PK).find(k=>PK[k]===n);
+function pkFeed(t,cls){ const f=$('#pkFeed'); f.textContent=t; f.className=cls||''; }
+function pkGuide(){
+  $$('#pk button').forEach(b=>b.classList.remove('want'));
+  $('#pkWord').innerHTML=[...pkTarget].map((c,i)=>`<span class="${i<pkPos?'ok':i===pkPos?'now':''}">${c===' '?'␣':c.toUpperCase()}</span>`).join('');
+  if(!pkTarget.length){ $('#pkGoal').innerHTML='Escribe una palabra arriba para practicar.'; return; }
+  if(pkPos>=pkTarget.length){ $('#pkGoal').innerHTML='✓ <b>¡Palabra completa!</b> Cambia la palabra de arriba para seguir.'; return; }
+  const ch=pkTarget[pkPos];
+  if(ch===' '){ $('#pkGoal').innerHTML='Ahora un espacio: pulsa la <b>barra espaciadora</b>.'; return; }
+  const keys=BR[ch].map(keyOf); keys.forEach(k=>pkBtn(k).classList.add('want'));
+  $('#pkGoal').innerHTML=`Letra <b>${ch.toUpperCase()}</b> → pulsa <b>${keys.map(k=>k.toUpperCase()).join(' + ')}</b> a la vez y suelta`;
+}
+function pkAppend(ch){
+  $('#pkOut').textContent+=ch;
+  if(pkPos<pkTarget.length){
+    if(ch===pkTarget[pkPos]){ pkPos++; pkFeed('✓ ¡Bien! Has escrito «'+(ch===' '?'espacio':ch.toUpperCase())+'»','good'); if(pkPos>=pkTarget.length) speak(pkTarget,false); }
+    else pkFeed('✗ Eso es «'+(ch===' '?'espacio':ch.toUpperCase())+'». Bórralo con ⌫ y prueba otra vez.','bad');
+  }
+  pkGuide();
+}
+function pkBack(){ const o=$('#pkOut'), t=o.textContent; if(!t) return; o.textContent=t.slice(0,-1);
+  if(pkPos>0 && t.length<=pkPos) pkPos--; pkFeed(''); pkGuide(); }
+function pkCommit(){ if(!pkChord.size) return; const ch=REV[[...pkChord].sort().join('')]||'?'; pkChord.clear(); setTimeout(pkPreview,500); pkAppend(ch); }
+$$('#pk button').forEach(b=>b.onclick=()=>{ const k=b.dataset.k, n=PK[k]; if(pkChord.has(n)){pkChord.delete(n);b.classList.remove('down');} else {pkChord.add(n);b.classList.add('down');} pkPreview(); });
+$('#pkWrite').onclick=()=>{ pkCommit(); $$('#pk button').forEach(b=>b.classList.remove('down')); };
+function pkReset(){ $('#pkOut').textContent=''; pkChord.clear(); pkPos=0; pkFeed(''); pkPreview(); pkGuide(); }
+$('#pkClear').onclick=pkReset;
+$('#pkTarget').addEventListener('input',e=>{ pkTarget=[...e.target.value.toLowerCase()].filter(c=>c===' '||BR[c]).join(''); pkReset(); });
+pkGuide();
+
+/* ---------- Impresión + IA ---------- */
+$('#printBtn').onclick=()=>{
+  const p=$('#paper'); p.innerHTML='';
+  toCells('braille en relieve').forEach((c,k)=>setTimeout(()=>{ const el=cellEl(c,false); p.appendChild(el);
+    el.querySelectorAll('i').forEach((i,j)=>{ if(c.d.includes(+i.dataset.n)){ i.style.animationDelay=(j*30)+'ms'; i.classList.add('up'); } }); },k*140));
+};
+function logSeq(el,steps){ el.textContent=''; steps.forEach(([t,ms,say])=>setTimeout(()=>{ el.textContent+=(el.textContent?'\n':'')+t; if(say) speak(say); },ms)); }
+$('#metaBtn').onclick=()=>logSeq($('#metaLog'),[
+  ['> "Hey Meta, Be My Eyes"',0,'Hey Meta, Be My Eyes'],['> llamando a un voluntario…',1400],['> conectado ✓',2800],
+  ['Voluntaria: "Tienes la puerta delante, el pomo está a tu derecha."',3400,'Hola, te veo. Tienes la puerta delante, el pomo está a tu derecha.']]);
+$('#envBtn').onclick=()=>logSeq($('#envLog'),[
+  ['> capturando…',0],['> analizando escena…',1000],['"Un aula. Tres personas presentan delante de una pantalla."',2000,'Un aula. Tres personas presentan delante de una pantalla.']]);
+
+/* ---------- Lupa ---------- */
+const board=$('#board'), lens=$('#lens'), bwrap=$('#bwrap');
+const bclone=board.cloneNode(true); bclone.removeAttribute('id'); lens.appendChild(bclone);
+bwrap.addEventListener('mousemove',e=>{
+  const r=bwrap.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, Z=2.6, R=lens.offsetWidth/2;
+  lens.style.left=(x-R)+'px'; lens.style.top=(y-R)+'px'; bclone.style.width=board.offsetWidth+'px';
+  bclone.style.transform=`translate(${R-x*Z}px,${R-y*Z}px) scale(${Z})`;
+});
+const invLens=()=>lens.classList.toggle('inv');
+$('#invBtn').onclick=invLens;
+
+/* ---------- Daltonismo ---------- */
+let plated=false;
+function drawPlate(){
+  if(plated) return; plated=true;
+  const c=$('#plate'), x=c.getContext('2d'), S=c.width, R=S/2;
+  const o=document.createElement('canvas'); o.width=o.height=S; const ox=o.getContext('2d');
+  ox.font=`bold ${S*0.66}px Arial, sans-serif`; ox.textAlign='center'; ox.textBaseline='middle'; ox.fillText('7',R,R+S*0.04);
+  const m=ox.getImageData(0,0,S,S).data;
+  // colores elegidos para que, con el filtro rojo-verde, el rosa y el verde se parezcan
+  const IN=['#aa7362','#cf9d77','#b36169','#c38e6e','#bd5170'], OUT=['#8cb04a','#a3c25a','#6f9a3e','#b5c96a','#7ea84b'];
+  const placed=[]; let tries=0;
+  while(placed.length<700 && tries<15000){ tries++;
+    const r=3+Math.random()*7, a=Math.random()*Math.PI*2, d=Math.sqrt(Math.random())*(R-r-2), cx=R+Math.cos(a)*d, cy=R+Math.sin(a)*d;
+    if(placed.some(p=>(p[0]-cx)**2+(p[1]-cy)**2<(p[2]+r+1)**2)) continue;
+    placed.push([cx,cy,r]); const inside=m[((cy|0)*S+(cx|0))*4+3]>128, pal=inside?IN:OUT;
+    x.fillStyle=pal[Math.random()*pal.length|0]; x.beginPath(); x.arc(cx,cy,r,0,7); x.fill(); }
+}
+const CBINFO={
+  '':'Visión normal: se ve un número rosado sobre fondo verde, y el semáforo y la gráfica se distinguen sin problema.',
+  'f-prot':'Protanopia (no se perciben bien los rojos): el número se confunde con el fondo y la luz roja del semáforo se apaga.',
+  'f-deut':'Deuteranopia (no se perciben bien los verdes): es el daltonismo más común. El número casi desaparece y las barras roja y verde se confunden.',
+  'f-trit':'Tritanopia (azul-amarillo): es muy poco frecuente. Aquí el número se sigue viendo, pero cambian los azules y amarillos.',
+  'f-achr':'Acromatopsia: no se ve ningún color, todo en grises. Por eso nunca hay que dar información solo con el color.'
+};
+$$('#cbBtns .btn[data-f]').forEach(b=>b.onclick=()=>{ $$('#cbBtns .btn[data-f]').forEach(x=>x.classList.toggle('on',x===b)); $('#cbDemo').style.filter=b.dataset.f?`url(#${b.dataset.f})`:''; $('#cbInfo').textContent=CBINFO[b.dataset.f]; });
+$('#cbReveal').onclick=()=>{ $('#cbInfo').innerHTML='<b style="color:var(--acc)">Era un 7.</b> Si con el filtro rojo-verde no lo encontráis, así lo ve una persona con ese tipo de daltonismo.'; };
+$('#cbInfo').textContent=CBINFO[''];
+
+/* ---------- Eye tracker ---------- */
+$('#calBtn').onclick=()=>{
+  const cal=$('#cal'), pts=[[10,15],[90,15],[50,50],[10,85],[90,85]];
+  $('#targets').style.visibility='hidden'; cal.style.display='block'; $('#eyeMsg').textContent='> calibrando: sigue el punto';
+  cal.style.left=pts[0][0]+'%'; cal.style.top=pts[0][1]+'%';
+  pts.forEach((p,i)=>setTimeout(()=>{cal.style.left=p[0]+'%';cal.style.top=p[1]+'%';},i*900));
+  setTimeout(()=>{cal.style.display='none';$('#targets').style.visibility='visible';$('#eyeMsg').textContent='> calibrado ✓  mira un icono 1,3 s';},pts.length*900+200);
+};
+$$('.target').forEach(t=>dwell(t,el=>{speak(el.dataset.say);$('#eyeMsg').textContent='> seleccionado: '+el.textContent.trim();}));
+const gaze=$('#gaze'); let gx=innerWidth/2, gy=innerHeight/2, mx=gx, my=gy;
+addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;document.documentElement.style.setProperty('--mx',mx+'px');document.documentElement.style.setProperty('--my',my+'px');});
+(function loop(){ if(document.body.classList.contains('on-eye')){ gx+=(mx-gx)*.12+(Math.random()-.5)*3; gy+=(my-gy)*.12+(Math.random()-.5)*3; gaze.style.left=gx+'px'; gaze.style.top=gy+'px'; } requestAnimationFrame(loop); })();
+
+/* ---------- Pulsadores (barrido) ---------- */
+const scanCells=$$('#scan div'); let si=0, scanT=null, scanMs=1200, scanPaused=false;
+function scanStep(){ scanCells[si].classList.remove('hl','pk2'); si=(si+1)%scanCells.length; scanCells[si].classList.add('hl'); }
+function startScan(){ stopScan(); scanCells.forEach(c=>c.classList.remove('hl','pk2')); si=0; scanPaused=false;
+  document.documentElement.style.setProperty('--scan',scanMs+'ms'); scanCells[0].classList.add('hl'); scanT=setInterval(scanStep,scanMs); }
+function stopScan(){ clearInterval(scanT); scanT=null; }
+function scanSelect(){ if(scanPaused) return; const c=scanCells[si]; c.classList.add('pk2'); $('#scanOut').textContent='> '+c.dataset.say; speak(c.dataset.say,false);
+  const sb=$('#switchBtn'); sb.classList.add('press'); setTimeout(()=>sb.classList.remove('press'),150);
+  // pausa breve tras elegir, como en los comunicadores reales
+  stopScan(); scanPaused=true; setTimeout(()=>{ if(id()!=='pulsadores') return; scanPaused=false; scanStep(); scanT=setInterval(scanStep,scanMs); },1800); }
+$$('#scanSpeed .btn').forEach(b=>b.onclick=()=>{ $$('#scanSpeed .btn').forEach(x=>x.classList.toggle('on',x===b)); scanMs=+b.dataset.ms; startScan(); });
+$('#switchBtn').onclick=scanSelect;
+
+/* ---------- Sip-and-puff ---------- */
+const keyEls=$$('#keys div'); let ki=0, holdStart=null, holdRaf; const LONG=550;
+keyEls[0].classList.add('hl');
+function meterLoop(){ if(holdStart==null) return; const d=performance.now()-holdStart, m=$('#meterI');
+  m.style.width=Math.min(100,d/(LONG*2)*100)+'%'; m.classList.toggle('long',d>=LONG); holdRaf=requestAnimationFrame(meterLoop); }
+function puffDown(){ if(holdStart!=null) return; holdStart=performance.now(); $('#puffBtn').classList.add('press'); meterLoop(); }
+function puffUp(){ if(holdStart==null) return; const d=performance.now()-holdStart; holdStart=null; cancelAnimationFrame(holdRaf);
+  $('#puffBtn').classList.remove('press'); const m=$('#meterI'); setTimeout(()=>{m.style.width='0';m.classList.remove('long');},250);
+  if(d<LONG){ keyEls[ki].classList.remove('hl'); ki=(ki+1)%keyEls.length; keyEls[ki].classList.add('hl'); }
+  else { const k=keyEls[ki].textContent, t=$('#typed'); if(k==='⌫') t.textContent=t.textContent.slice(0,-1); else t.textContent+=(k==='␣'?' ':k);
+    if(t.textContent.trim().toLowerCase()==='hola') speak('Hola'); } }
+$('#puffBtn').addEventListener('pointerdown',e=>{e.preventDefault();puffDown();});
+addEventListener('pointerup',puffUp);
+
+/* ---------- Control por voz ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition; let rec=null, listening=false;
+function vUI(){ $('#micBtn').classList.toggle('live',listening); $('#tVoice').classList.toggle('live',listening);
+  $('#vState').textContent=listening?'Escuchando… di un comando':'Pulsa el micro y di un comando'; }
+function vLog(t){ $('#vLog').textContent=t; }
+function command(t){
+  t=t.toLowerCase(); let done='';
+  if(/siguiente|adelante|avanza/.test(t)){next();done='siguiente';}
+  else if(/anterior|atr[aá]s|vuelve/.test(t)){prev();done='anterior';}
+  else if(/contraste/.test(t)){toggleHC();done='contraste';}
+  else if(/grande|aumenta/.test(t)){setFs(fs+.1);done='más grande';}
+  else if(/peque|reduce/.test(t)){setFs(fs-.1);done='más pequeño';}
+  else if(/le[eé]|leer/.test(t)){readSlide();done='leer';}
+  else if(/inicio|principio/.test(t)){go(0);done='inicio';}
+  else if(/final/.test(t)){go(N-1);done='final';}
+  else if(/ayuda/.test(t)){toggleHelp();done='ayuda';}
+  vLog(done?'✓ comando: '+done:'… no he entendido un comando');
+}
+function toggleVoice(){
+  if(!SR){ vLog('Este navegador no tiene reconocimiento de voz: usa Chrome o Edge, o escribe el comando.'); caption('Reconocimiento de voz no disponible',2500); return; }
+  if(listening){ listening=false; try{rec.stop();}catch(_){} vUI(); return; }
+  rec=new SR(); rec.lang='es-ES'; rec.continuous=true; rec.interimResults=true;
+  rec.onresult=e=>{ for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i], t=r[0].transcript.trim();
+    $('#vText').textContent=t; caption('🎙 '+t,2500); if(r.isFinal) command(t); } };
+  rec.onerror=e=>{ if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){ listening=false; vUI();
+    vLog('Error ('+e.error+'). Permite el micrófono o escribe el comando abajo.'); } };
+  rec.onend=()=>{ if(listening){ try{rec.start();}catch(_){} } vUI(); };
+  listening=true; try{rec.start();}catch(_){} vUI();
+}
+$('#micBtn').onclick=toggleVoice; $('#tVoice').onclick=toggleVoice;
+$('#vInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ $('#vText').textContent=e.target.value; command(e.target.value); e.target.value=''; e.target.blur(); }});
+
+/* ---------- SAAC ---------- */
+const PICTOS=[['yo','🙋','p'],['tú','🫵','p'],['quiero','🤲','v'],['ir','🚶','v'],['comer','🍽️','v'],['jugar','⚽','v'],
+              ['agua','💧','n'],['pizza','🍕','n'],['casa','🏠','n'],['colegio','🏫','n'],['baño','🚻','n'],['más','➕','s']];
+PICTOS.forEach(([w,e,c])=>{ const b=document.createElement('button'); b.className=c; b.innerHTML=`<span>${e}</span>${w}`;
+  b.onclick=()=>{ const d=document.createElement('div'); d.innerHTML=`<span>${e}</span>${w}`; d.dataset.w=w; $('#strip').appendChild(d); speak(w,false); }; $('#picto').appendChild(b); });
+$('#saySent').onclick=()=>{ const s=$$('#strip div').map(d=>d.dataset.w).join(' '); if(s) speak(s); };
+$('#delSent').onclick=()=>{ const l=$('#strip').lastElementChild; if(l) l.remove(); };
+
+/* ---------- Avisador ---------- */
+$('#bellBtn').onclick=()=>{ const f=$('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  try{navigator.vibrate&&navigator.vibrate([200,100,200,100,200]);}catch(e){} caption('🔔 [Suena el timbre]'); };
+
+/* ---------- Móvil (lector de pantalla) ---------- */
+const apps=$$('#apps .app'); let ai=-1;
+function voFocus(i){ ai=(i+apps.length)%apps.length; apps.forEach((a,j)=>a.classList.toggle('vo',j===ai)); const n=apps[ai].dataset.n; speak(n+', app'); $('#pstatus').textContent='▸ '+n; }
+function voOpen(){ if(ai<0) return; const n=apps[ai].dataset.n; speak('Abriendo '+n); $('#pstatus').textContent='Abriendo '+n+'…'; }
+apps.forEach((a,i)=>{ a.onclick=()=>voFocus(i); a.ondblclick=()=>{voFocus(i);voOpen();}; });
+$('#swR').onclick=()=>voFocus(ai+1); $('#swL').onclick=()=>voFocus(ai-1); $('#dTap').onclick=voOpen;
+
+/* ---------- Presupuesto ---------- */
+function budget(){ const v=+$('#budget').value; $('#budV').textContent=String(v).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(v>=3000?'+':'')+' €/$';
+  $$('#bud div').forEach(d=>d.classList.toggle('ok',+d.dataset.p<=v)); }
+$('#budget').addEventListener('input',budget); budget();
+
+/* ---------- Ley ---------- */
+const TL=[
+  ['Directiva (UE) 2019/882','El <b>Acta Europea de Accesibilidad</b> fija requisitos comunes de accesibilidad para productos y servicios en toda la UE.'],
+  ['Ley 11/2023, de 8 de mayo','España <b>transpone</b> la directiva a su legislación.'],
+  ['28 de junio de 2025: obligatoria','Deben ser accesibles <b>ordenadores y sistemas operativos, smartphones y tablets, cajeros, terminales de pago y lectores de libros electrónicos</b>, entre otros.'],
+  ['2030: fin del periodo de transición','Termina el plazo para servicios que usaban productos o contratos anteriores a 2025.'],
+  ['2045: adiós a los terminales inaccesibles','Los terminales de autoservicio (cajeros, máquinas de billetes…) que no sean accesibles deberán retirarse.']
+];
+function showTL(i){ $$('#tl button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i)); $('#tlOut').innerHTML=`<h3>${TL[i][0]}</h3><p>${TL[i][1]}</p>`; }
+$$('#tl button').forEach(b=>{ b.onclick=()=>showTL(+b.dataset.i); b.onmouseenter=()=>showTL(+b.dataset.i); });
+$('#tlOut').innerHTML='';
+const tlStyle=document.createElement('style'); tlStyle.textContent='#tlOut b{color:var(--acc2);font-weight:500}'; document.head.appendChild(tlStyle);
+
+/* ---------- Quiz ---------- */
+const QUIZ=[
+  ['Lucía es ciega y quiere leer los apuntes del ordenador en clase sin molestar con el sonido.',[['⠿','Línea braille',1],['👁','Eye tracker',0],['🔊','Bucle magnético',0]]],
+  ['Marcos tiene ELA y solo puede mover los ojos.',[['🖲','Trackball',0],['👁','Eye tracker',1],['⌨️','Teclado ampliado',0]]],
+  ['Ana no puede mover las manos ni la cabeza, pero controla bien la respiración.',[['🌬️','Sip-and-puff',1],['🖱','Ratón vertical',0],['🔍','Telelupa',0]]],
+  ['Javier tiene una pérdida auditiva leve y le cuesta seguir al profesor.',[['⠿','Línea braille',0],['🦶','Pulsador de pie',0],['🎧','AirPods Pro (modo audífono)',1]]],
+  ['Pablo tiene baja visión y no consigue leer la pizarra desde su pupitre.',[['📷','Telelupa Transforme HD',1],['🎮','Xbox Adaptive Controller',0],['🌬️','Sip-and-puff',0]]],
+  ['Sara no puede hablar y quiere pedir agua a su compañero.',[['🗂','Comunicador con pictogramas',1],['🖨','Impresora braille',0],['🔔','Avisador luminoso',0]]]
+];
+let qi=-1, qScore=0, qDone=false;
+function nextQ(){
+  qi++; if(qi>=QUIZ.length){ $('#qText').textContent=`¡Fin del juego! ${qScore} de ${QUIZ.length} aciertos.`; $('#qOpts').innerHTML=''; $('#qFeed').textContent=''; $('#qNext').textContent='VOLVER A JUGAR ↺'; qi=-2; qScore=0; return; }
+  if(qi===-1){ qi=0; }
+  qDone=false; const [q,opts]=QUIZ[qi]; $('#qText').textContent=q; $('#qFeed').textContent=''; $('#qNext').textContent='SIGUIENTE CASO →';
+  $('#qNum').textContent=`CASO ${qi+1} / ${QUIZ.length}`; $('#qScore').textContent=`ACIERTOS: ${qScore}`;
+  const box=$('#qOpts'); box.innerHTML='';
+  opts.forEach(([e,t,ok])=>{ const b=document.createElement('button'); b.innerHTML=`<span>${e}</span>${t}`;
+    b.onclick=()=>{ if(qDone) return; qDone=true; if(ok){qScore++; b.classList.add('good'); $('#qFeed').textContent='✓ ¡Correcto!'; speak('¡Correcto!',false);}
+      else { b.classList.add('bad'); [...box.children].forEach((x,j)=>{ if(opts[j][2]) x.classList.add('good'); }); $('#qFeed').textContent='✗ Mejor: '+opts.find(o=>o[2])[1]; }
+      $('#qScore').textContent=`ACIERTOS: ${qScore}`; };
+    box.appendChild(b); });
+}
+$('#qNext').onclick=()=>{ if(qi===-2) qi=-1; nextQ(); };
+
+/* ---------- Conclusiones / Fin ---------- */
+$$('.concl .panel').forEach(p=>dwell(p,el=>speak(el.textContent.replace(/^\d+/,'').trim(),true),1100));
+function finBraille(){ const box=$('#finB'); box.innerHTML='';
+  toCells('fin').forEach((c,k)=>{const el=cellEl(c,false); box.appendChild(el); raise(el,c,300+k*250);}); }
+
+/* ---------- Barra de herramientas ---------- */
+function setFs(v){ fs=Math.max(.8,Math.min(1.5,v)); document.documentElement.style.setProperty('--fs',fs); caption('Tamaño de texto: '+Math.round(fs*100)+' %',1500); }
+$('#tPlus').onclick=()=>setFs(fs+.1); $('#tMinus').onclick=()=>setFs(fs-.1);
+function toggleHC(){ const on=document.body.classList.toggle('hc'); $('#tHC').setAttribute('aria-pressed',on); }
+$('#tHC').onclick=toggleHC;
+$('#tCC').onclick=()=>{ ccOn=!ccOn; $('#tCC').setAttribute('aria-pressed',ccOn); if(!ccOn) $('#cc').classList.remove('show'); };
+const readSlide=()=>speak(slides[cur].dataset.read);
+$('#tRead').onclick=readSlide;
+const SIMS=['NO','BORROSA','TÚNEL']; let sim=0;
+function cycleSim(){ sim=(sim+1)%SIMS.length; document.body.classList.toggle('sim-blur',sim===1); document.body.classList.toggle('sim-tunnel',sim===2);
+  $('#tSim').textContent='👁 SIMULAR: '+SIMS[sim]; if(sim) caption(sim===1?'Simulación: visión borrosa':'Simulación: visión en túnel',2000); }
+$('#tSim').onclick=cycleSim;
+const toggleHelp=(force)=>$('#help').classList.toggle('show',force);
+$('#tHelp').onclick=()=>toggleHelp(); $('#help').onclick=()=>toggleHelp(false);
+
+/* ---------- Teclado ---------- */
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'){ if(e.key==='Escape') e.target.blur(); return; }
+  const k=e.key, lk=k.toLowerCase();
+  // Teclado Perkins
+  if(id()==='perkins' && !e.ctrlKey && !e.metaKey){
+    if(lk in PK){ e.preventDefault(); if(!e.repeat) pkDown(lk); return; }
+    if(k===' '){ e.preventDefault(); if(!e.repeat) pkAppend(' '); return; }
+    if(k==='Backspace'){ e.preventDefault(); pkBack(); return; }
+  }
+  if(k==='ArrowRight'||k==='PageDown'){e.preventDefault();next();}
+  else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();prev();}
+  else if(k==='Home') go(0); else if(k==='End') go(N-1);
+  else if(k===' '||k==='Enter'){
+    if(id()==='pulsadores'){e.preventDefault(); if(!e.repeat) scanSelect();}
+    else if(id()==='sip'){e.preventDefault(); if(!e.repeat) puffDown();}
+  }
+  else if(lk==='l') readSlide();
+  else if(lk==='c') toggleHC();
+  else if(lk==='v') cycleSim();
+  else if(lk==='i') invLens();
+  else if(k==='+') setFs(fs+.1); else if(k==='-') setFs(fs-.1);
+  else if(lk==='h'||k==='?') toggleHelp();
+  else if(k==='Escape') toggleHelp(false);
+  else if(lk==='f'){ try{ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(()=>{}); else document.exitFullscreen?.()?.catch?.(()=>{}); }catch(_){} }
+});
+addEventListener('keyup',e=>{
+  const lk=e.key.toLowerCase();
+  if(id()==='perkins' && lk in PK && pkHeld.has(lk)){ pkUp(lk); return; }
+  if((e.key===' '||e.key==='Enter') && id()==='sip') puffUp();
+});
+
+/* ---------- Inicio ---------- */
+if('speechSynthesis' in window) speechSynthesis.getVoices();
+let start=NaN; try{ start=parseInt(location.hash.slice(1))-1; }catch(_){}
+go(isNaN(start)?0:start);
+</script>
+</body>
+</html>
